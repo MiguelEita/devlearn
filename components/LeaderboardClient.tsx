@@ -1,0 +1,649 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUp,
+  Check,
+  Clock,
+  Crown,
+  Flame,
+  Loader2,
+  Medal,
+  Search,
+  Swords,
+  Trophy,
+  UserMinus,
+  UserPlus,
+  Users,
+  Zap,
+} from "lucide-react";
+import { getWeeklyLeague } from "@/lib/avatar-presets";
+import { UserAvatar } from "@/components/UserAvatar";
+
+export interface RankedPlayer {
+  id: string;
+  name: string | null;
+  username: string;
+  title: string;
+  avatarUrl: string | null;
+  avatarColor: string;
+  avatarIcon: string;
+  xp: number;
+  weeklyXp: number;
+  streak: number;
+  completedLessons: number;
+  isFriend: boolean;
+  isCurrentUser: boolean;
+}
+
+interface LeaderboardClientProps {
+  players: RankedPlayer[];
+  currentUserId: string;
+  daysLeftInWeek: number;
+}
+
+export function LeaderboardClient({
+  players,
+  currentUserId,
+  daysLeftInWeek,
+}: LeaderboardClientProps) {
+  const router = useRouter();
+  const [tab, setTab] = useState<"weekly" | "friends">("weekly");
+  const [filterSearch, setFilterSearch] = useState("");
+  const [friendUsername, setFriendUsername] = useState("");
+  const [addingByUsername, setAddingByUsername] = useState(false);
+  const [busyFriendId, setBusyFriendId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const currentUser = players.find((p) => p.id === currentUserId) ?? players[0];
+  const league = getWeeklyLeague(currentUser?.weeklyXp ?? 0);
+
+  const friendPlayers = players.filter((p) => p.isFriend || p.isCurrentUser);
+  const nonFriendSuggestions = players.filter((p) => !p.isFriend && !p.isCurrentUser);
+
+  const baseDisplayed = tab === "weekly" ? players : friendPlayers;
+  const fq = filterSearch.trim().toLowerCase().replace(/^@+/, "");
+  const displayedPlayers = fq
+    ? baseDisplayed.filter(
+        (p) =>
+          p.username.toLowerCase().includes(fq) ||
+          (p.name?.toLowerCase().includes(fq) ?? false) ||
+          p.title.toLowerCase().includes(fq)
+      )
+    : baseDisplayed;
+
+  const topThree = baseDisplayed.slice(0, 3);
+
+  const currentFriendIdx = friendPlayers.findIndex((p) => p.isCurrentUser);
+  const rivalAhead =
+    currentFriendIdx > 0 ? friendPlayers[currentFriendIdx - 1] : null;
+  const rivalBehind =
+    currentFriendIdx >= 0 && currentFriendIdx + 1 < friendPlayers.length
+      ? friendPlayers[currentFriendIdx + 1]
+      : null;
+
+  async function handleAddFriendByUsername(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleaned = friendUsername.trim();
+    if (!cleaned) return;
+
+    setAddingByUsername(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: cleaned }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        friend?: { username: string };
+      };
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          message: data.error || "Não foi possível adicionar amigo.",
+        });
+        return;
+      }
+      setFriendUsername("");
+      setFeedback({
+        type: "success",
+        message: `@${data.friend?.username ?? cleaned} agora é seu amigo!`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({ type: "error", message: "Erro de conexão ao adicionar amigo." });
+    } finally {
+      setAddingByUsername(false);
+    }
+  }
+
+  async function handleToggleFriend(player: RankedPlayer) {
+    setBusyFriendId(player.id);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/friends", {
+        method: player.isFriend ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ friendId: player.id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "error", message: data.error || "Erro ao atualizar amizade." });
+        return;
+      }
+      setFeedback({
+        type: "success",
+        message: player.isFriend
+          ? `@${player.username} foi removido dos seus amigos.`
+          : `@${player.username} adicionado aos seus amigos!`,
+      });
+      router.refresh();
+    } finally {
+      setBusyFriendId(null);
+    }
+  }
+
+  const nextLeagueProgress =
+    league.nextLeagueXp && currentUser
+      ? Math.min(
+          100,
+          Math.round(
+            ((currentUser.weeklyXp - league.minXp) /
+              Math.max(1, league.nextLeagueXp - league.minXp)) *
+              100
+          )
+        )
+      : 100;
+
+  return (
+    <div className="space-y-7">
+      {/* Cabeçalho da Liga Semanal */}
+      <section className="flex flex-col gap-5 border-b border-line pb-7 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-xs font-semibold ${league.accent}`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              {league.name}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+              <Clock className="h-3.5 w-3.5 text-ochre" />
+              {daysLeftInWeek === 0
+                ? "Último dia da semana"
+                : `${daysLeftInWeek} ${daysLeftInWeek === 1 ? "dia restante" : "dias restantes"}`}
+            </span>
+          </div>
+
+          <h1 className="text-3xl font-bold tracking-tight text-ink">
+            Ranking Semanal &amp; Amigos
+          </h1>
+          <p className="max-w-2xl text-sm text-ink-muted">
+            Cada lição concluída soma XP na sua liga semanal. Adicione amigos para acompanhar o
+            duelo direto toda semana.
+          </p>
+        </div>
+
+        {currentUser && (
+          <div className="min-w-[260px] rounded-xl border border-line bg-surface p-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-ink-muted">Seu XP da semana</span>
+              <span className="font-mono text-base font-bold text-sage">
+                +{currentUser.weeklyXp} XP
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+              <div
+                className="h-full rounded-full bg-ember transition-all"
+                style={{ width: `${nextLeagueProgress}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-ink-subtle">
+              {league.nextLeagueName && league.nextLeagueXp
+                ? `Faltam ${Math.max(0, league.nextLeagueXp - currentUser.weeklyXp)} XP para ${league.nextLeagueName}`
+                : "Você está na liga mais alta da semana."}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
+        {/* Coluna Principal */}
+        <div className="space-y-5 lg:col-span-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setTab("weekly")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
+                  tab === "weekly"
+                    ? "bg-elevated text-ink"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5 text-ochre" />
+                <span>Liga Semanal ({players.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("friends")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
+                  tab === "friends"
+                    ? "bg-elevated text-ink"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Swords className="h-3.5 w-3.5 text-ember" />
+                <span>Amigos ({Math.max(0, friendPlayers.length - 1)})</span>
+              </button>
+            </div>
+
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+              <input
+                type="text"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                placeholder="Filtrar competidores..."
+                className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-xs text-ink placeholder-ink-subtle outline-none focus:border-line-active"
+              />
+            </div>
+          </div>
+
+          {/* Duelo Semanal Entre Amigos */}
+          {tab === "friends" && currentUser && (
+            <div className="rounded-xl border border-line-active bg-surface p-5">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-ember">
+                <Swords className="h-3.5 w-3.5" />
+                <span>Duelo Semanal</span>
+              </div>
+
+              {friendPlayers.length <= 1 ? (
+                <p className="mt-2 text-sm text-ink-muted">
+                  Adicione amigos no painel ao lado (ou pela barra de pesquisa no topo) para
+                  iniciar sua disputa semanal.
+                </p>
+              ) : rivalAhead ? (
+                <div className="mt-2.5 space-y-2.5">
+                  <p className="text-sm text-ink">
+                    Você está em{" "}
+                    <span className="font-mono font-bold text-ochre">
+                      #{currentFriendIdx + 1}
+                    </span>{" "}
+                    entre seus amigos — faltam{" "}
+                    <span className="font-mono font-bold text-ember">
+                      {Math.max(1, rivalAhead.weeklyXp - currentUser.weeklyXp + 1)} XP
+                    </span>{" "}
+                    para passar{" "}
+                    <span className="font-bold">
+                      {rivalAhead.name || rivalAhead.username}
+                    </span>{" "}
+                    (@{rivalAhead.username}).
+                  </p>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
+                    <div
+                      className="h-full rounded-full bg-ember"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (currentUser.weeklyXp / Math.max(1, rivalAhead.weeklyXp)) * 100
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-sage">
+                  <Crown className="h-4 w-4 text-ochre" />
+                  <span>
+                    Você lidera entre seus amigos esta semana!
+                    {rivalBehind
+                      ? ` (${currentUser.weeklyXp - rivalBehind.weeklyXp} XP à frente de @${rivalBehind.username})`
+                      : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Pódio Top 3 */}
+          {!fq && topThree.length >= 2 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {topThree.map((player, idx) => {
+                const rankBorder =
+                  idx === 0
+                    ? "border-ochre/45"
+                    : idx === 1
+                      ? "border-line-active"
+                      : "border-[#C97B53]/35";
+                const rankTag =
+                  idx === 0
+                    ? "bg-ochre text-[#100F0E]"
+                    : idx === 1
+                      ? "bg-[#C7C4BC] text-[#100F0E]"
+                      : "bg-[#C97B53] text-[#100F0E]";
+
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex flex-col items-center rounded-xl border bg-surface p-4 text-center ${rankBorder}`}
+                  >
+                    <span
+                      className={`mb-2 inline-flex h-5 items-center rounded px-2 font-mono text-[11px] font-bold ${rankTag}`}
+                    >
+                      #{idx + 1}
+                    </span>
+                    <UserAvatar
+                      name={player.name}
+                      username={player.username}
+                      avatarUrl={player.avatarUrl}
+                      avatarColor={player.avatarColor}
+                      avatarIcon={player.avatarIcon}
+                      size="lg"
+                    />
+                    <p className="mt-2.5 max-w-full truncate text-sm font-bold text-ink">
+                      {player.name || player.username}
+                    </p>
+                    <p className="font-mono text-xs text-ink-subtle">@{player.username}</p>
+                    <div className="mt-2.5 flex items-center gap-1 font-mono text-sm font-bold text-sage">
+                      <Zap className="h-3.5 w-3.5" />
+                      {player.weeklyXp} XP
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Lista Completa */}
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3 font-mono text-[11px] uppercase tracking-wider text-ink-subtle">
+              <span>Classificação Semanal</span>
+              <span className="inline-flex items-center gap-1 text-sage">
+                <ArrowUp className="h-3 w-3" />
+                Top 3 promovidos
+              </span>
+            </div>
+
+            <div className="divide-y divide-line">
+              {displayedPlayers.map((player) => {
+                const rank = baseDisplayed.findIndex((p) => p.id === player.id) + 1;
+                const isBusy = busyFriendId === player.id;
+
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition ${
+                      player.isCurrentUser ? "bg-elevated/90" : "hover:bg-elevated/40"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+                          rank === 1
+                            ? "bg-ochre/15 text-ochre"
+                            : rank === 2
+                              ? "bg-elevated text-ink"
+                              : rank === 3
+                                ? "bg-[#C97B53]/15 text-[#E09F7D]"
+                                : "bg-canvas text-ink-subtle"
+                        }`}
+                      >
+                        {rank <= 3 ? <Medal className="h-4 w-4" /> : `#${rank}`}
+                      </div>
+
+                      <UserAvatar
+                        name={player.name}
+                        username={player.username}
+                        avatarUrl={player.avatarUrl}
+                        avatarColor={player.avatarColor}
+                        avatarIcon={player.avatarIcon}
+                        size="md"
+                      />
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-ink">
+                            {player.name || player.username}
+                          </span>
+                          {player.isCurrentUser && (
+                            <span className="rounded bg-ember/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ember">
+                              Você
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                          <span className="font-mono">@{player.username}</span>
+                          <span>•</span>
+                          <span className="text-ink-subtle">{player.title}</span>
+                          <span className="inline-flex items-center gap-0.5 font-mono text-ochre">
+                            <Flame className="h-3 w-3" />
+                            {player.streak}d
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-bold text-ink">
+                          {player.weeklyXp} XP
+                        </p>
+                        <p className="font-mono text-[11px] text-ink-subtle">
+                          Total: {player.xp}
+                        </p>
+                      </div>
+
+                      {!player.isCurrentUser && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleToggleFriend(player)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            player.isFriend
+                              ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
+                              : "border-line-active bg-canvas text-ink hover:border-ember hover:bg-ember hover:text-[#100F0E]"
+                          }`}
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : player.isFriend ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Amigo</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Adicionar</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-5 lg:col-span-4">
+          {/* Adicionar por @username */}
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="mb-2 flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-ember" />
+              <h2 className="text-sm font-bold text-ink">Adicionar Amigo</h2>
+            </div>
+            <p className="mb-3.5 text-xs text-ink-muted">
+              Digite o <span className="font-mono text-ink">@username</span> de outro dev para
+              competir juntos.
+            </p>
+
+            <form onSubmit={handleAddFriendByUsername} className="space-y-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                <input
+                  type="text"
+                  value={friendUsername}
+                  onChange={(e) => setFriendUsername(e.target.value)}
+                  placeholder="Ex: @carlosdev ou rafaship"
+                  className="w-full rounded-lg border border-line-active bg-canvas py-2 pl-8 pr-3 text-sm text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={addingByUsername || friendUsername.trim().length < 2}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:opacity-50"
+              >
+                {addingByUsername ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <UserPlus className="h-3.5 w-3.5" />
+                )}
+                <span>Adicionar Amigo</span>
+              </button>
+            </form>
+
+            {feedback && (
+              <p
+                className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+                  feedback.type === "success"
+                    ? "border-sage/35 bg-sage/10 text-sage"
+                    : "border-ember/35 bg-ember/10 text-ember"
+                }`}
+              >
+                {feedback.message}
+              </p>
+            )}
+          </div>
+
+          {/* Sugestões */}
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="mb-3.5 flex items-center gap-2">
+              <Users className="h-4 w-4 text-ochre" />
+              <h2 className="text-sm font-bold text-ink">Devs para Desafiar</h2>
+            </div>
+
+            {nonFriendSuggestions.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                Você já segue todos os devs da plataforma!{" "}
+                <Link href="/profile" className="text-ember underline">
+                  Criar novo perfil
+                </Link>
+                .
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {nonFriendSuggestions.slice(0, 5).map((dev) => {
+                  const isBusy = busyFriendId === dev.id;
+                  return (
+                    <div
+                      key={dev.id}
+                      className="flex items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas p-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <UserAvatar
+                          name={dev.name}
+                          username={dev.username}
+                          avatarUrl={dev.avatarUrl}
+                          avatarColor={dev.avatarColor}
+                          avatarIcon={dev.avatarIcon}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-ink">
+                            {dev.name || dev.username}
+                          </p>
+                          <p className="truncate font-mono text-[11px] text-ink-subtle">
+                            @{dev.username} • {dev.weeklyXp} XP
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleToggleFriend(dev)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line-active bg-elevated px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-ember hover:bg-ember hover:text-[#100F0E]"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <>
+                            <UserPlus className="h-3 w-3" />
+                            <span>Seguir</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Lista de Amigos */}
+          {friendPlayers.length > 1 && (
+            <div className="rounded-xl border border-line bg-surface p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-ink">Seus Amigos</h2>
+                <span className="font-mono text-xs text-sage">
+                  {friendPlayers.length - 1}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {friendPlayers
+                  .filter((p) => !p.isCurrentUser)
+                  .map((friend) => (
+                    <div
+                      key={friend.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <UserAvatar
+                          name={friend.name}
+                          username={friend.username}
+                          avatarUrl={friend.avatarUrl}
+                          avatarColor={friend.avatarColor}
+                          avatarIcon={friend.avatarIcon}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-ink">
+                            {friend.name || friend.username}
+                          </p>
+                          <p className="font-mono text-[11px] text-sage">
+                            {friend.weeklyXp} XP/sem
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyFriendId === friend.id}
+                        onClick={() => handleToggleFriend(friend)}
+                        title="Remover amigo"
+                        className="rounded-md p-1.5 text-ink-subtle transition hover:bg-ember/15 hover:text-ember"
+                      >
+                        <UserMinus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

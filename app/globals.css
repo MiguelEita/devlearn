@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+:root {
+  --background: #100f0e;
+  --foreground: #edece9;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  /* Obsidian & Ember — Warm Matte Developer Palette */
+  --color-canvas: #100f0e;
+  --color-surface: #171615;
+  --color-elevated: #201f1e;
+  --color-hover: #2a2826;
+  --color-line: #272523;
+  --color-line-active: #3d3a36;
+
+  --color-ink: #edece9;
+  --color-ink-muted: #a3a09a;
+  --color-ink-subtle: #6c6963;
+
+  --color-ember: #e05a47;
+  --color-ember-hover: #ee6a57;
+  --color-ochre: #d9a05b;
+  --color-sage: #5cb88a;
+  --color-cobalt: #6c9ef8;
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #100f0e;
+  color: #edece9;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #100f0e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2826;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3d3a36;
+}
+
+/* 2D Pixel-Art Office Game Animations */
+.pixel-art {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+@keyframes pixel-walk-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pixel-type-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+@keyframes pixel-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pixel-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes bubble-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes xp-float {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0px) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
+
+.animate-pixel-bob {
+  animation: pixel-walk-bob 0.34s steps(2, end) infinite;
+}
+
+.animate-pixel-type {
+  animation: pixel-type-bob 0.45s steps(2, end) infinite;
+}
+
+.animate-pixel-steam {
+  animation: pixel-steam 2.2s steps(6, end) infinite;
+}
+
+.animate-pixel-blink {
+  animation: pixel-blink 1.2s steps(2, end) infinite;
+}
+
+.animate-bubble-pop {
+  animation: bubble-pop 0.22s ease-out forwards;
+}
+
+.animate-xp-float {
+  animation: xp-float 1.8s ease-out forwards;
+}

@@ -1,0 +1,153 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/current-user";
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json().catch(() => null)) as {
+      friendId?: unknown;
+      username?: unknown;
+    } | null;
+
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Usuário atual não encontrado." }, { status: 404 });
+    }
+
+    let targetUser = null;
+
+    if (typeof body?.friendId === "string" && body.friendId.trim()) {
+      targetUser = await prisma.user.findUnique({
+        where: { id: body.friendId.trim() },
+      });
+    } else if (typeof body?.username === "string" && body.username.trim()) {
+      const cleaned = body.username.trim().replace(/^@+/, "").toLowerCase();
+      targetUser = await prisma.user.findFirst({
+        where: {
+          username: {
+            equals: cleaned,
+            mode: "insensitive",
+          },
+        },
+      });
+    } else {
+      return NextResponse.json(
+        { error: "Informe o @username ou ID do amigo." },
+        { status: 400 }
+      );
+    }
+
+    if (!targetUser) {
+      return NextResponse.json(
+        { error: "Nenhum dev encontrado com esse @username." },
+        { status: 404 }
+      );
+    }
+
+    if (targetUser.id === currentUser.id) {
+      return NextResponse.json(
+        { error: "Você não pode adicionar a si mesmo como amigo." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.friendship.findUnique({
+      where: {
+        userId_friendId: {
+          userId: currentUser.id,
+          friendId: targetUser.id,
+        },
+      },
+    });
+
+    if (existing) {
+      return NextResponse.json(
+        { error: `@${targetUser.username} já está na sua lista de amigos.` },
+        { status: 409 }
+      );
+    }
+
+    await prisma.$transaction([
+      prisma.friendship.upsert({
+        where: {
+          userId_friendId: {
+            userId: currentUser.id,
+            friendId: targetUser.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: currentUser.id,
+          friendId: targetUser.id,
+        },
+      }),
+      prisma.friendship.upsert({
+        where: {
+          userId_friendId: {
+            userId: targetUser.id,
+            friendId: currentUser.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: targetUser.id,
+          friendId: currentUser.id,
+        },
+      }),
+    ]);
+
+    revalidatePath("/leaderboard");
+    revalidatePath("/profile");
+
+    return NextResponse.json(
+      {
+        added: true,
+        friend: {
+          id: targetUser.id,
+          name: targetUser.name,
+          username: targetUser.username,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Erro em POST /api/friends:", error);
+    return NextResponse.json({ error: "Erro ao adicionar amigo." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const body = (await request.json().catch(() => null)) as {
+      friendId?: unknown;
+    } | null;
+
+    const friendId = typeof body?.friendId === "string" ? body.friendId.trim() : "";
+    if (!friendId) {
+      return NextResponse.json({ error: "Informe o friendId." }, { status: 400 });
+    }
+
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Usuário atual não encontrado." }, { status: 404 });
+    }
+
+    await prisma.friendship.deleteMany({
+      where: {
+        OR: [
+          { userId: currentUser.id, friendId },
+          { userId: friendId, friendId: currentUser.id },
+        ],
+      },
+    });
+
+    revalidatePath("/leaderboard");
+    revalidatePath("/profile");
+
+    return NextResponse.json({ removed: true });
+  } catch (error) {
+    console.error("Erro em DELETE /api/friends:", error);
+    return NextResponse.json({ error: "Erro ao remover amigo." }, { status: 500 });
+  }
+}

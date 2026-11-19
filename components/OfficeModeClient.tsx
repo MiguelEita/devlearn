@@ -1,0 +1,656 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Briefcase,
+  CheckCircle2,
+  ChevronRight,
+  Code2,
+  Eye,
+  Heart,
+  HelpCircle,
+  Loader2,
+  Lock,
+  Play,
+  RefreshCw,
+  Rocket,
+  RotateCcw,
+  Terminal,
+  XCircle,
+  Zap,
+} from "lucide-react";
+import {
+  OFFICE_TICKETS,
+  getCareerRank,
+  runTicketTests,
+  type OfficeTicket,
+  type TicketDifficulty,
+  type TicketTestCaseResult,
+} from "@/lib/office-tickets";
+import { OfficeScene2D } from "@/components/OfficeScene2D";
+import { TicketLivePreview } from "@/components/TicketLivePreview";
+import { PixelNpcSprite } from "@/components/PixelSprites";
+
+interface OfficeModeClientProps {
+  initialUser: {
+    name: string;
+    xp: number;
+    weeklyXp: number;
+    streak: number;
+    lives: number;
+    maxLives: number;
+    avatarColorHex: string;
+  };
+  initialCompletedCodes: string[];
+}
+
+const DIFF_META: Record<
+  TicketDifficulty,
+  { label: string; xp: string; badge: string }
+> = {
+  JUNIOR: {
+    label: "Júnior",
+    xp: "+50 XP",
+    badge: "border-sage/35 bg-sage/10 text-sage",
+  },
+  PLENO: {
+    label: "Pleno",
+    xp: "+100 XP",
+    badge: "border-ochre/35 bg-ochre/10 text-ochre",
+  },
+  SENIOR: {
+    label: "Sênior",
+    xp: "+180 XP",
+    badge: "border-ember/40 bg-ember/10 text-ember",
+  },
+};
+
+export function OfficeModeClient({
+  initialUser,
+  initialCompletedCodes,
+}: OfficeModeClientProps) {
+  const router = useRouter();
+  const workstationRef = useRef<HTMLDivElement>(null);
+
+  const [completedCodes, setCompletedCodes] = useState<Set<string>>(
+    () => new Set(initialCompletedCodes)
+  );
+  const [difficultyFilter, setDifficultyFilter] = useState<"ALL" | TicketDifficulty>("ALL");
+
+  // Seleciona automaticamente o primeiro chamado pendente ao entrar no escritório
+  const firstOpenTicket =
+    OFFICE_TICKETS.find((t) => !initialCompletedCodes.includes(t.code)) ??
+    OFFICE_TICKETS[0];
+
+  const [activeTicket, setActiveTicket] = useState<OfficeTicket>(firstOpenTicket);
+  const [walkTriggerKey, setWalkTriggerKey] = useState(1);
+
+  const [codeByTicket, setCodeByTicket] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const t of OFFICE_TICKETS) {
+      initial[t.code] = t.starterCode;
+    }
+    return initial;
+  });
+
+  const [showHint, setShowHint] = useState(false);
+  const [missionState, setMissionState] = useState<"idle" | "working" | "success" | "failed">(
+    "idle"
+  );
+  const [customNpcSpeech, setCustomNpcSpeech] = useState<string | null>(null);
+  const [lastXpEarned, setLastXpEarned] = useState<number | null>(null);
+
+  const [testOutput, setTestOutput] = useState<{
+    allPassed: boolean;
+    compileError: string | null;
+    results: TicketTestCaseResult[];
+  } | null>(null);
+
+  const [deploying, setDeploying] = useState(false);
+  const [restoringLives, setRestoringLives] = useState(false);
+  const [lives, setLives] = useState(initialUser.lives);
+
+  const currentCode = codeByTicket[activeTicket.code] ?? activeTicket.starterCode;
+  const career = getCareerRank(completedCodes.size);
+  const isBlocked = lives <= 0;
+
+  const filteredTickets =
+    difficultyFilter === "ALL"
+      ? OFFICE_TICKETS
+      : OFFICE_TICKETS.filter((t) => t.difficulty === difficultyFilter);
+
+  function selectTicket(ticket: OfficeTicket) {
+    setActiveTicket(ticket);
+    setWalkTriggerKey((k) => k + 1);
+    setMissionState("idle");
+    setCustomNpcSpeech(null);
+    setLastXpEarned(null);
+    setTestOutput(null);
+    setShowHint(false);
+  }
+
+  function handleRunLocalTests() {
+    const res = runTicketTests(activeTicket.code, currentCode);
+    setTestOutput(res);
+    setMissionState("working");
+    if (res.allPassed) {
+      setCustomNpcSpeech(
+        "Todos os testes locais passaram! Pode clicar em 'Fazer Deploy' para subir em produção!"
+      );
+    } else {
+      setCustomNpcSpeech(
+        "Quase lá! Alguns testes ainda falharam no ambiente local — revisa a saída ali embaixo (testar localmente não gasta vidas)."
+      );
+    }
+  }
+
+  async function handleDeploy() {
+    if (deploying || isBlocked) return;
+    setDeploying(true);
+    try {
+      const res = await fetch("/api/tickets/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketCode: activeTicket.code,
+          code: currentCode,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        deployed?: boolean;
+        xpEarned?: number;
+        npcSpeech?: string;
+        message?: string;
+        evaluation?: {
+          allPassed: boolean;
+          compileError: string | null;
+          results: TicketTestCaseResult[];
+        };
+        user?: {
+          lives: number;
+        };
+      };
+
+      if (data.evaluation) {
+        setTestOutput(data.evaluation);
+      }
+      if (data.user) {
+        setLives(data.user.lives);
+      }
+
+      if (res.status === 403) {
+        setLives(0);
+        setMissionState("failed");
+        setCustomNpcSpeech(
+          data.message || "Sem vidas disponíveis para subir deploy em produção!"
+        );
+        return;
+      }
+
+      if (data.deployed) {
+        setCompletedCodes((prev) => new Set(prev).add(activeTicket.code));
+        setMissionState("success");
+        setLastXpEarned(data.xpEarned ?? 0);
+        setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.successSpeech);
+        router.refresh();
+      } else {
+        setMissionState("failed");
+        setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.failSpeech);
+        router.refresh();
+      }
+    } finally {
+      setDeploying(false);
+    }
+  }
+
+  async function handleRestoreLives() {
+    setRestoringLives(true);
+    try {
+      const res = await fetch("/api/lives/restore", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: { lives: number };
+      };
+      if (res.ok && data.user) {
+        setLives(data.user.lives);
+        setMissionState("idle");
+        setCustomNpcSpeech("Vidas restauradas! Bora resolver esse chamado!");
+        router.refresh();
+      }
+    } finally {
+      setRestoringLives(false);
+    }
+  }
+
+  function handleNextOpenTicket() {
+    const next = OFFICE_TICKETS.find(
+      (t) => t.code !== activeTicket.code && !completedCodes.has(t.code)
+    );
+    if (next) {
+      selectTicket(next);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* HUD de Carreira na Empresa */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+              Cargo na Empresa
+            </span>
+            <Briefcase className="h-4 w-4 text-ember" />
+          </div>
+          <p className="mt-1.5 text-lg font-bold text-ink">{career.role}</p>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            {career.nextRole
+              ? `Faltam ${career.neededForNext} chamados para ${career.nextRole}`
+              : "Topo da carreira alcançado!"}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+              Chamados Entregues
+            </span>
+            <CheckCircle2 className="h-4 w-4 text-sage" />
+          </div>
+          <p className="mt-1.5 font-mono text-lg font-bold text-ink">
+            {completedCodes.size}/{OFFICE_TICKETS.length}{" "}
+            <span className="font-sans text-xs font-normal text-ink-muted">em produção</span>
+          </p>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+            <div
+              className="h-full rounded-full bg-sage transition-all"
+              style={{
+                width: `${Math.round((completedCodes.size / OFFICE_TICKETS.length) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+              Pontuação por Nível
+            </span>
+            <Zap className="h-4 w-4 text-ochre" />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px]">
+            <span className="rounded border border-sage/35 bg-sage/10 px-2 py-0.5 text-sage">
+              Jr +50
+            </span>
+            <span className="rounded border border-ochre/35 bg-ochre/10 px-2 py-0.5 text-ochre">
+              Pl +100
+            </span>
+            <span className="rounded border border-ember/40 bg-ember/10 px-2 py-0.5 text-ember">
+              Sr +180
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Cena 2D Pixel Art com NPC andando até a mesa + Balão de Fala */}
+      <OfficeScene2D
+        key={`${activeTicket.code}-${walkTriggerKey}`}
+        ticket={activeTicket}
+        playerName={initialUser.name}
+        playerColorHex={initialUser.avatarColorHex}
+        missionState={missionState}
+        customSpeech={customNpcSpeech}
+        lastXpEarned={lastXpEarned}
+        onAcceptMission={() =>
+          workstationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        }
+        onReplayWalk={() => setWalkTriggerKey((k) => k + 1)}
+      />
+
+      {/* Área Principal: Backlog de Chamados + Estação de Trabalho (Editor & Preview) */}
+      <div
+        ref={workstationRef}
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
+        {/* Coluna Esquerda: Fila de Chamados (Tickets) */}
+        <aside className="space-y-4 lg:col-span-4">
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-ink">
+                Fila de Chamados
+              </h2>
+              <span className="font-mono text-[11px] text-ink-subtle">
+                {OFFICE_TICKETS.length - completedCodes.size} abertos
+              </span>
+            </div>
+
+            {/* Filtro de Dificuldade */}
+            <div className="mb-3 grid grid-cols-4 gap-1 rounded-lg border border-line bg-canvas p-0.5 font-mono text-[10px]">
+              {(["ALL", "JUNIOR", "PLENO", "SENIOR"] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setDifficultyFilter(lvl)}
+                  className={`rounded py-1 font-semibold transition ${
+                    difficultyFilter === lvl
+                      ? "bg-elevated text-ink"
+                      : "text-ink-subtle hover:text-ink"
+                  }`}
+                >
+                  {lvl === "ALL"
+                    ? "Todos"
+                    : lvl === "JUNIOR"
+                      ? "Jr"
+                      : lvl === "PLENO"
+                        ? "Pl"
+                        : "Sr"}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              {filteredTickets.map((ticket) => {
+                const isSelected = ticket.code === activeTicket.code;
+                const isDone = completedCodes.has(ticket.code);
+                const meta = DIFF_META[ticket.difficulty];
+
+                return (
+                  <button
+                    key={ticket.code}
+                    type="button"
+                    onClick={() => selectTicket(ticket)}
+                    className={`flex w-full items-start gap-2.5 rounded-lg border p-3 text-left transition ${
+                      isSelected
+                        ? "border-ember bg-elevated"
+                        : isDone
+                          ? "border-sage/30 bg-[#141916] hover:border-sage/55"
+                          : "border-line bg-canvas hover:border-line-active"
+                    }`}
+                  >
+                    <PixelNpcSprite npcId={ticket.npc.id} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] font-bold text-ink-subtle">
+                          #{ticket.code} • {ticket.npc.name}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${meta.badge}`}
+                        >
+                          {meta.xp}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-semibold leading-snug text-ink">
+                        {ticket.title}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px]">
+                        <span className="text-ink-subtle">{ticket.department}</span>
+                        {isDone ? (
+                          <span className="inline-flex items-center gap-1 font-mono font-semibold text-sage">
+                            <CheckCircle2 className="h-3 w-3" /> Entregue
+                          </span>
+                        ) : isSelected ? (
+                          <span className="font-mono font-semibold text-ember">Na mesa</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 text-ink-muted">
+                            Chamar <ChevronRight className="h-3 w-3" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Coluna Direita: Briefing + Editor de Código + Preview Ao Vivo */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* Briefing e Critérios de Aceite */}
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-bold text-ember">
+                    #{activeTicket.code}
+                  </span>
+                  <span
+                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                      DIFF_META[activeTicket.difficulty].badge
+                    }`}
+                  >
+                    {DIFF_META[activeTicket.difficulty].label} •{" "}
+                    {DIFF_META[activeTicket.difficulty].xp}
+                  </span>
+                  <span className="font-mono text-xs text-ink-subtle">
+                    Solicitado por {activeTicket.npc.name} ({activeTicket.npc.role})
+                  </span>
+                </div>
+                <h3 className="mt-1.5 text-lg font-bold text-ink">{activeTicket.title}</h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowHint((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:border-line-active hover:text-ink"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-ochre" />
+                <span>{showHint ? "Ocultar dica" : "Pedir dica"}</span>
+              </button>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+              {activeTicket.briefing}
+            </p>
+
+            <div className="mt-4 rounded-lg border border-line bg-canvas p-3.5">
+              <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
+                Critérios de Aceite (Definition of Done)
+              </p>
+              <ul className="space-y-1.5 text-xs text-ink-muted">
+                {activeTicket.acceptanceCriteria.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ember" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {showHint && (
+              <div className="mt-3 rounded-lg border border-ochre/35 bg-ochre/10 p-3 font-mono text-xs text-ochre">
+                Dica do Tech Lead: {activeTicket.hint}
+              </div>
+            )}
+          </div>
+
+          {/* Editor de Código + Ações */}
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[#131211] px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <Code2 className="h-4 w-4 text-ember" />
+                <span className="font-mono text-xs font-medium text-ink">
+                  {activeTicket.fileName}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setCodeByTicket((prev) => ({
+                    ...prev,
+                    [activeTicket.code]: activeTicket.starterCode,
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 font-mono text-[11px] text-ink-subtle hover:text-ink"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Resetar código</span>
+              </button>
+            </div>
+
+            <textarea
+              rows={9}
+              spellCheck={false}
+              value={currentCode}
+              onChange={(e) =>
+                setCodeByTicket((prev) => ({
+                  ...prev,
+                  [activeTicket.code]: e.target.value,
+                }))
+              }
+              className="w-full resize-y bg-[#131211] p-4 font-mono text-sm leading-relaxed text-[#E5E3DE] outline-none"
+            />
+
+            {/* Barra de Ações */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3">
+              <div className="flex items-center gap-2 font-mono text-xs text-ink-muted">
+                <Heart className="h-3.5 w-3.5 fill-ember/25 text-ember" />
+                <span>
+                  Vidas: {lives}/{initialUser.maxLives}
+                </span>
+              </div>
+
+              {isBlocked ? (
+                <button
+                  type="button"
+                  disabled={restoringLives}
+                  onClick={handleRestoreLives}
+                  className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] hover:bg-ember-hover"
+                >
+                  {restoringLives ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span>Sem vidas — Restaurar para Deploy</span>
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRunLocalTests}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-hover"
+                  >
+                    <Play className="h-3.5 w-3.5 text-sage" />
+                    <span>Testar Localmente</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deploying}
+                    onClick={handleDeploy}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:opacity-50"
+                  >
+                    {deploying ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Rocket className="h-3.5 w-3.5" />
+                    )}
+                    <span>Fazer Deploy (+{activeTicket.xpReward} XP)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Saída dos Testes Automatizados */}
+          {testOutput && (
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+                  <Terminal className="h-3.5 w-3.5 text-ochre" />
+                  Pipeline de Testes — #{activeTicket.code}
+                </span>
+                {testOutput.allPassed ? (
+                  <span className="font-mono text-xs font-bold text-sage">
+                    TODOS OS TESTES PASSARAM
+                  </span>
+                ) : (
+                  <span className="font-mono text-xs font-bold text-ember">
+                    FALHA NOS TESTES
+                  </span>
+                )}
+              </div>
+
+              {testOutput.compileError ? (
+                <p className="rounded-lg border border-ember/40 bg-ember/10 p-3 font-mono text-xs text-ember">
+                  {testOutput.compileError}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {testOutput.results.map((tc, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs ${
+                        tc.passed
+                          ? "border-sage/30 bg-[#141916] text-ink"
+                          : "border-ember/35 bg-[#1B1413] text-ink"
+                      }`}
+                    >
+                      {tc.passed ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sage" />
+                      ) : (
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-ember" />
+                      )}
+                      <div>
+                        <p className="font-semibold">{tc.name}</p>
+                        <p className="font-mono text-[11px] text-ink-muted">{tc.details}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {missionState === "success" && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sage/40 bg-sage/10 p-3.5">
+                  <div className="text-xs font-semibold text-sage">
+                    Chamado #{activeTicket.code} publicado em produção!
+                    {lastXpEarned && lastXpEarned > 0
+                      ? ` Você ganhou +${lastXpEarned} XP (total e semanal).`
+                      : " (Chamado já entregue anteriormente.)"}
+                  </div>
+                  {completedCodes.size < OFFICE_TICKETS.length && (
+                    <button
+                      type="button"
+                      onClick={handleNextOpenTicket}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-sage px-3 py-1.5 font-mono text-xs font-bold text-[#100F0E] hover:brightness-110"
+                    >
+                      <span>Próximo Chamado</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {isBlocked && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-ember/40 bg-ember/10 p-3 text-xs text-ember">
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <span>Você ficou sem vidas após quebrar produção. Restaure acima para continuar.</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Simulador / Preview Ao Vivo do Sistema da Empresa */}
+          <div className="space-y-2 rounded-xl border border-line bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+                <Eye className="h-3.5 w-3.5 text-ember" />
+                Simulador ao Vivo da Feature
+              </span>
+              <span className="text-xs text-ink-subtle">
+                {activeTicket.solutionPreviewNote}
+              </span>
+            </div>
+            <TicketLivePreview
+              ticketCode={activeTicket.code}
+              functionName={activeTicket.functionName}
+              code={currentCode}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

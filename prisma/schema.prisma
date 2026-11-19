@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  username      String         @unique
+  name          String?
+  avatarUrl     String?
+  bio           String?
+  title         String         @default("Code Explorer")
+  avatarColor   String         @default("emerald")
+  avatarIcon    String         @default("code")
+  role          Role           @default(USER)
+  xp            Int            @default(0)
+  weeklyXp      Int            @default(0)
+  streak        Int            @default(0)
+  lives         Int            @default(5)
+  maxLives      Int            @default(5)
+  lastLifeRest  DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  progress            UserProgress[]
+  posts               Post[]
+  comments            Comment[]
+  groupMembers        GroupMember[]
+  sentFriendships     Friendship[]       @relation("UserFriendships")
+  receivedFriendships Friendship[]       @relation("FriendOfUser")
+  ticketCompletions   TicketCompletion[]
+}
+
+model TicketCompletion {
+  id          String   @id @default(uuid())
+  userId      String
+  ticketCode  String
+  xpEarned    Int
+  completedAt DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ticketCode])
+}
+
+model Friendship {
+  id        String   @id @default(uuid())
+  userId    String
+  friendId  String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserFriendships", fields: [userId], references: [id], onDelete: Cascade)
+  friend    User     @relation("FriendOfUser", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, friendId])
+}
+
+model Track {
+  id            String         @id @default(uuid())
+  title         String
+  description   String
+  slug          String         @unique
+  isAiGenerated Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  modules       Module[]
+}
+
+model Module {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  order       Int
+  trackId     String
+  track       Track     @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+}
+
+model Lesson {
+  id          String         @id @default(uuid())
+  title       String
+  content     String
+  order       Int
+  xpReward    Int            @default(10)
+  difficulty  Difficulty     @default(EASY)
+  moduleId    String
+  module      Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    UserProgress[]
+}
+
+model UserProgress {
+  id          String    @id @default(uuid())
+  userId      String
+  lessonId    String
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Post {
+  id          String    @id @default(uuid())
+  content     String
+  codeSnippet String?
+  language    String?
+  authorId    String
+  createdAt   DateTime  @default(now())
+
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  postId    String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Group {
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime      @default(now())
+  members     GroupMember[]
+}
+
+model GroupMember {
+  id        String   @id @default(uuid())
+  userId    String
+  groupId   String
+  joinedAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
