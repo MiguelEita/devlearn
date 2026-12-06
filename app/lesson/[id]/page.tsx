@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
 import { parseLessonContent, toPublicLessonContent } from "@/lib/lesson-content";
@@ -10,23 +10,26 @@ async function LessonLoader({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   const { id } = await params;
 
-  const [lesson, user] = await Promise.all([
-    prisma.lesson.findUnique({
-      where: { id },
-      include: {
-        module: {
-          include: {
-            track: {
-              include: {
-                modules: {
-                  orderBy: { order: "asc" },
-                  include: {
-                    lessons: {
-                      orderBy: { order: "asc" },
-                      select: { id: true, title: true, order: true },
-                    },
+  const lesson = await prisma.lesson.findUnique({
+    where: { id },
+    include: {
+      module: {
+        include: {
+          track: {
+            include: {
+              modules: {
+                orderBy: { order: "asc" },
+                include: {
+                  lessons: {
+                    orderBy: { order: "asc" },
+                    select: { id: true, title: true, order: true },
                   },
                 },
               },
@@ -34,9 +37,8 @@ async function LessonLoader({
           },
         },
       },
-    }),
-    getCurrentUser(),
-  ]);
+    },
+  });
 
   if (!lesson) {
     notFound();

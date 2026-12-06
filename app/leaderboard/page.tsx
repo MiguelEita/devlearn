@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
@@ -10,21 +11,23 @@ import {
 async function LeaderboardContent() {
   await connection();
 
-  const [currentUser, allUsers] = await Promise.all([
-    getCurrentUser(),
-    prisma.user.findMany({
-      orderBy: [{ weeklyXp: "desc" }, { xp: "desc" }, { streak: "desc" }],
-      include: {
-        _count: {
-          select: {
-            progress: {
-              where: { completed: true },
-            },
+  const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    redirect("/login");
+  }
+
+  const allUsers = await prisma.user.findMany({
+    orderBy: [{ weeklyXp: "desc" }, { xp: "desc" }, { streak: "desc" }],
+    include: {
+      _count: {
+        select: {
+          progress: {
+            where: { completed: true },
           },
         },
       },
-    }),
-  ]);
+    },
+  });
 
   const friendships = currentUser
     ? await prisma.friendship.findMany({

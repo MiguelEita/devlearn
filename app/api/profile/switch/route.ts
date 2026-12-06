@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { USER_COOKIE_NAME } from "@/lib/current-user";
+import { attachSessionCookie } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
@@ -18,17 +18,13 @@ export async function POST(request: Request) {
     }
 
     revalidatePath("/");
+    revalidatePath("/office");
     revalidatePath("/profile");
     revalidatePath("/leaderboard");
     revalidatePath("/community");
 
     const response = NextResponse.json({ switched: true, user });
-    response.cookies.set(USER_COOKIE_NAME, user.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
+    attachSessionCookie(response, user.id);
 
     return response;
   } catch (error) {

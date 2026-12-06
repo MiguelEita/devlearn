@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { isGoogleOAuthConfigured } from "@/lib/auth";
 import { OFFICE_TICKETS, getCareerRank } from "@/lib/office-tickets";
 import { GenerateTrackModal } from "@/components/GenerateTrackModal";
 import {
@@ -18,6 +19,7 @@ import {
   type DashboardTrackItem,
 } from "@/components/TracksExplorer";
 import { PixelNpcSprite, PixelPlayerDesk } from "@/components/PixelSprites";
+import { AuthScreen } from "@/components/AuthScreen";
 
 const COLOR_HEX_MAP: Record<string, string> = {
   ember: "#E05A47",
@@ -29,11 +31,26 @@ const COLOR_HEX_MAP: Record<string, string> = {
   cyan: "#8FA6AD",
 };
 
-async function DashboardContent() {
-  const [user, rawTracks] = await Promise.all([
-    getCurrentUser(),
+async function DashboardContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; authError?: string }>;
+}) {
+  const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
+
+  if (!user) {
+    return (
+      <AuthScreen
+        initialMode={params.mode === "register" ? "register" : "login"}
+        authError={params.authError ?? null}
+        googleConfigured={isGoogleOAuthConfigured()}
+      />
+    );
+  }
+
+  const [rawTracks, progressList, ticketCompletions] = await Promise.all([
     prisma.track.findMany({
-      orderBy: [{ isAiGenerated: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ isAiGenerated: "asc" }, { createdAt: "asc" }],
       include: {
         modules: {
           orderBy: { order: "asc" },
@@ -52,25 +69,20 @@ async function DashboardContent() {
         },
       },
     }),
+    prisma.userProgress.findMany({
+      where: { userId: user.id, completed: true },
+      select: { lessonId: true },
+    }),
+    prisma.ticketCompletion.findMany({
+      where: { userId: user.id },
+      select: { ticketCode: true },
+    }),
   ]);
-
-  const [progressList, ticketCompletions] = user
-    ? await Promise.all([
-        prisma.userProgress.findMany({
-          where: { userId: user.id, completed: true },
-          select: { lessonId: true },
-        }),
-        prisma.ticketCompletion.findMany({
-          where: { userId: user.id },
-          select: { ticketCode: true },
-        }),
-      ])
-    : [[], []];
 
   const completedLessonIds = new Set(progressList.map((p) => p.lessonId));
   const openTicketsCount = Math.max(0, OFFICE_TICKETS.length - ticketCompletions.length);
   const career = getCareerRank(ticketCompletions.length);
-  const shirtHex = user ? (COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A") : "#5CB88A";
+  const shirtHex = COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A";
 
   const tracks: DashboardTrackItem[] = rawTracks.map((track) => ({
     id: track.id,
@@ -101,7 +113,7 @@ async function DashboardContent() {
   const completedCount = completedLessonIds.size;
   const overallPercent =
     totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
-  const userLevel = user ? Math.floor(user.xp / 100) + 1 : 1;
+  const userLevel = Math.floor(user.xp / 100) + 1;
 
   return (
     <div className="space-y-8">
@@ -150,7 +162,6 @@ async function DashboardContent() {
             href="/office"
             className="group relative flex h-44 items-end justify-between overflow-hidden rounded-xl border border-line bg-[#100F0E] px-6 pb-3 transition hover:border-ember/60 lg:col-span-5"
           >
-            {/* Piso pixelizado */}
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 h-14 border-t border-line"
               style={{
@@ -160,7 +171,6 @@ async function DashboardContent() {
               }}
             />
 
-            {/* Balão de fala flutuante */}
             <div className="absolute left-4 top-3 z-10 max-w-[230px] rounded-lg border border-line-active bg-surface px-3 py-2 font-mono text-[11px] leading-snug text-ink shadow-lg">
               <span className="font-bold text-ember">Carla (PM):</span> &ldquo;Chegou chamado novo
               na sua mesa! Bora pro código?&rdquo;
@@ -187,8 +197,8 @@ async function DashboardContent() {
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight text-ink">Nível {userLevel}</p>
           <p className="mt-1 text-xs text-ink-muted">
-            <span className="font-mono font-semibold text-ink">{user?.xp ?? 0} XP</span> totais •{" "}
-            <span className="font-mono text-sage">+{user?.weeklyXp ?? 0}</span> na semana
+            <span className="font-mono font-semibold text-ink">{user.xp} XP</span> totais •{" "}
+            <span className="font-mono text-sage">+{user.weeklyXp}</span> na semana
           </p>
         </div>
 
@@ -225,9 +235,9 @@ async function DashboardContent() {
           </div>
           <p className="mt-2 flex items-center gap-2 text-2xl font-bold tracking-tight text-ink">
             <Flame className="h-5 w-5 text-ochre" />
-            {user?.streak ?? 0}{" "}
+            {user.streak}{" "}
             <span className="text-sm font-normal text-ink-muted">
-              {(user?.streak ?? 0) === 1 ? "dia" : "dias"}
+              {user.streak === 1 ? "dia" : "dias"}
             </span>
           </p>
           <p className="mt-1 text-xs text-ink-muted group-hover:text-ink">
@@ -273,11 +283,15 @@ function DashboardSkeleton() {
   );
 }
 
-export default function HomePage() {
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; authError?: string }>;
+}) {
   return (
     <div className="space-y-7">
       <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent />
+        <DashboardContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

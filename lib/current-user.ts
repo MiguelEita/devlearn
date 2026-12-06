@@ -1,38 +1,32 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import type { User } from "@prisma/client";
 
 export const DEFAULT_USER_EMAIL = "dev@plataforma.com";
-export const USER_COOKIE_NAME = "devlearn_user_id";
 export const LIFE_REGEN_MINUTES = 30;
 const LIFE_REGEN_MS = LIFE_REGEN_MINUTES * 60 * 1000;
 
 export async function getCurrentUser(): Promise<User | null> {
-  let user: User | null = null;
+  let activeUserId: string | null = null;
 
   try {
     const cookieStore = await cookies();
-    const activeUserId = cookieStore.get(USER_COOKIE_NAME)?.value;
-    if (activeUserId) {
-      user = await prisma.user.findUnique({
-        where: { id: activeUserId },
-      });
+    const rawSession = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (rawSession) {
+      activeUserId = verifySessionToken(rawSession);
     }
   } catch {
-    // Outside request context
+    return null;
   }
 
-  if (!user) {
-    user = await prisma.user.findUnique({
-      where: { email: DEFAULT_USER_EMAIL },
-    });
+  if (!activeUserId) {
+    return null;
   }
 
-  if (!user) {
-    user = await prisma.user.findFirst({
-      orderBy: { createdAt: "asc" },
-    });
-  }
+  let user = await prisma.user.findUnique({
+    where: { id: activeUserId },
+  });
 
   if (!user) {
     return null;

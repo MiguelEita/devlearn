@@ -11,9 +11,9 @@ Plataforma web gamificada de ensino de programação com **Modo Escritório 2D P
 
 ## Funcionalidades
 
+- **Autenticação & Boas-Vindas (`/`, `/login`)**: tela inicial para novos usuários criarem conta (e-mail e senha com hash `scrypt`), login com **Google OAuth 2.0** (`/api/auth/google`) e acesso rápido via conta demo.
 - **Modo Escritório 2D (`/office`)**: NPCs pixelizados (PM, Designer, Tech Lead, QA e CTO) caminham até a sua mesa com balão de fala RPG solicitando chamados reais de mercado (Júnior `+50 XP`, Pleno `+100 XP`, Sênior `+180 XP`), editor de código, testes locais, simulador ao vivo da feature e deploy em produção.
-- **Trilhas Gamificadas (`/`, `/lesson/[id]`)**: teoria com blocos de código destacados, desafios interativos, sistema de XP, ofensiva (`streak`) e vidas (`lives`).
-- **Gerador de Trilhas com IA (`/api/tracks/generate`)**: gera módulos, teoria e desafios em JSON via OpenRouter e persiste no PostgreSQL.
+- **5 Trilhas Oficiais Prontas (`/`, `/lesson/[id]`)**: *Fundamentos de JavaScript*, *TypeScript na Prática*, *Python para Dados & Automação*, *SQL & Bancos Relacionais* e *React & Next.js Moderno* — além do gerador opcional sob demanda com IA (`/api/tracks/generate`).
 - **Ranking Semanal & Amigos (`/leaderboard`)**: liga semanal dinâmica, pódio Top 3, adição de amigos por `@username` e duelo direto entre amigos.
 - **Comunidade & Grupos (`/community`)**: feed com snippets de código com syntax highlighting, comentários, criação de grupos, lista de membros e convite de pessoas.
 - **Perfil & Customização (`/profile`)**: customização de nome, `@username`, título, bio, cores e ícones de avatar (ou URL de foto), criação de novos perfis e busca de amigos.

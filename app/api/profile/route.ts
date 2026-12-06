@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, USER_COOKIE_NAME } from "@/lib/current-user";
+import { getCurrentUser } from "@/lib/current-user";
+import { attachSessionCookie } from "@/lib/auth";
 import { AVATAR_COLORS, AVATAR_ICONS } from "@/lib/avatar-presets";
 
 const VALID_COLORS = new Set(AVATAR_COLORS.map((c) => c.id));
@@ -189,12 +190,7 @@ export async function POST(request: Request) {
     revalidatePath("/community");
 
     const response = NextResponse.json({ user: created }, { status: 201 });
-    response.cookies.set(USER_COOKIE_NAME, created.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
+    attachSessionCookie(response, created.id);
 
     return response;
   } catch (error) {

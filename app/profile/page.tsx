@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import {
@@ -8,32 +9,26 @@ import {
 } from "@/components/ProfileClient";
 
 async function ProfileContent() {
-  const [user, allUsers] = await Promise.all([
-    getCurrentUser(),
-    prisma.user.findMany({
-      orderBy: [{ weeklyXp: "desc" }, { createdAt: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        title: true,
-        avatarUrl: true,
-        avatarColor: true,
-        avatarIcon: true,
-        xp: true,
-        weeklyXp: true,
-        streak: true,
-      },
-    }),
-  ]);
-
+  const user = await getCurrentUser();
   if (!user) {
-    return (
-      <div className="rounded-xl border border-ochre/30 bg-ochre/10 p-6 text-center text-sm text-ochre">
-        Nenhum perfil encontrado no banco. Execute <code>npm run db:seed</code>.
-      </div>
-    );
+    redirect("/login");
   }
+
+  const allUsers = await prisma.user.findMany({
+    orderBy: [{ weeklyXp: "desc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      title: true,
+      avatarUrl: true,
+      avatarColor: true,
+      avatarIcon: true,
+      xp: true,
+      weeklyXp: true,
+      streak: true,
+    },
+  });
 
   const [completedLessons, friendships] = await Promise.all([
     prisma.userProgress.count({

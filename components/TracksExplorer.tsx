@@ -6,6 +6,8 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Search,
   Zap,
@@ -62,6 +64,18 @@ const DIFFICULTY_STYLES: Record<
 export function TracksExplorer({ tracks }: TracksExplorerProps) {
   const [filter, setFilter] = useState<"all" | "official" | "ai">("all");
   const [search, setSearch] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(
+    () => new Set(tracks.length > 0 ? [tracks[0].id] : [])
+  );
+
+  function toggleTrack(trackId: string) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) next.delete(trackId);
+      else next.add(trackId);
+      return next;
+    });
+  }
 
   const query = search.trim().toLowerCase();
 
@@ -155,6 +169,7 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
             const percent =
               totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
             const nextLesson = allLessons.find((l) => !l.completed);
+            const isExpanded = Boolean(query) || expandedIds.has(track.id);
 
             return (
               <article
@@ -162,7 +177,7 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
                 className="overflow-hidden rounded-xl border border-line bg-surface"
               >
                 {/* Cabeçalho da Trilha */}
-                <div className="border-b border-line p-6">
+                <div className={`${isExpanded ? "border-b border-line" : ""} p-6`}>
                   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -180,28 +195,47 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
                         </span>
                       </div>
 
-                      <h3 className="text-xl font-bold tracking-tight text-ink">
+                      <button
+                        type="button"
+                        onClick={() => toggleTrack(track.id)}
+                        className="text-left text-xl font-bold tracking-tight text-ink transition hover:text-ember"
+                      >
                         {track.title}
-                      </h3>
+                      </button>
                       <p className="max-w-3xl text-sm leading-relaxed text-ink-muted">
                         {track.description}
                       </p>
                     </div>
 
-                    {nextLesson ? (
-                      <Link
-                        href={`/lesson/${nextLesson.id}`}
-                        className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-white"
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+                      <button
+                        type="button"
+                        onClick={() => toggleTrack(track.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-2 text-xs font-medium text-ink-muted transition hover:border-line-active hover:text-ink"
                       >
-                        <span>Continuar Trilha</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    ) : (
-                      <div className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-sage/35 bg-sage/10 px-3.5 py-2 text-xs font-semibold text-sage">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Concluída</span>
-                      </div>
-                    )}
+                        <span>{isExpanded ? "Recolher" : "Ver módulos"}</span>
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+
+                      {nextLesson ? (
+                        <Link
+                          href={`/lesson/${nextLesson.id}`}
+                          className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-white"
+                        >
+                          <span>Continuar Trilha</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-sage/35 bg-sage/10 px-3.5 py-2 text-xs font-semibold text-sage">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Concluída</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Barra de Progresso */}
@@ -222,6 +256,7 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
                 </div>
 
                 {/* Módulos ordenados */}
+                {isExpanded && (
                 <div className="divide-y divide-line p-6">
                   {track.modules.map((mod) => {
                     const modCompleted = mod.lessons.filter((l) => l.completed).length;
@@ -324,6 +359,7 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
                     );
                   })}
                 </div>
+                )}
               </article>
             );
           })}

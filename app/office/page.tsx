@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { OfficeModeClient } from "@/components/OfficeModeClient";
@@ -17,11 +18,7 @@ async function OfficeContent() {
   const user = await getCurrentUser();
 
   if (!user) {
-    return (
-      <div className="rounded-xl border border-ochre/30 bg-ochre/10 p-6 text-center text-sm text-ochre">
-        Execute <code>npm run db:seed</code> para iniciar sua carreira na DevLearn Studio.
-      </div>
-    );
+    redirect("/login");
   }
 
   const completions = await prisma.ticketCompletion.findMany({

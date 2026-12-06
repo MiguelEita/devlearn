@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import {
@@ -13,10 +14,14 @@ async function CommunityContent({
 }: {
   searchParams: Promise<{ group?: string }>;
 }) {
-  const [{ group: initialGroupId }, user, rawPosts, rawGroups, allUsers] =
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const [{ group: initialGroupId }, rawPosts, rawGroups, allUsers] =
     await Promise.all([
       searchParams,
-      getCurrentUser(),
       prisma.post.findMany({
         orderBy: { createdAt: "desc" },
         include: {

@@ -1,6 +1,7 @@
 import { Difficulty, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { serializeLessonContent, type LessonContentPayload } from "../lib/lesson-content";
+import { EXTRA_OFFICIAL_TRACKS } from "./official-tracks";
 
 interface SeedLesson {
   title: string;
@@ -697,6 +698,43 @@ async function main() {
     console.log(`✅ Trilha oficial criada: ${jsTrack.title} (${jsTrack.modules.length} módulos)`);
   } else {
     console.log(`ℹ️ Trilha oficial já existe: ${jsTrack.title}`);
+  }
+
+  // 2b. Demais Trilhas Oficiais Prontas (TypeScript, Python, SQL, React/Next.js)
+  for (const trackDef of EXTRA_OFFICIAL_TRACKS) {
+    const existingTrack = await prisma.track.findUnique({
+      where: { slug: trackDef.slug },
+    });
+    if (!existingTrack) {
+      const created = await prisma.track.create({
+        data: {
+          title: trackDef.title,
+          description: trackDef.description,
+          slug: trackDef.slug,
+          isAiGenerated: false,
+          modules: {
+            create: trackDef.modules.map((mod) => ({
+              title: mod.title,
+              description: mod.description,
+              order: mod.order,
+              lessons: {
+                create: mod.lessons.map((lesson) => ({
+                  title: lesson.title,
+                  content: serializeLessonContent(lesson.payload),
+                  order: lesson.order,
+                  xpReward: lesson.xpReward,
+                  difficulty: lesson.difficulty,
+                })),
+              },
+            })),
+          },
+        },
+        include: { modules: true },
+      });
+      console.log(`✅ Trilha oficial criada: ${created.title} (${created.modules.length} módulos)`);
+    } else {
+      console.log(`ℹ️ Trilha oficial já existe: ${existingTrack.title}`);
+    }
   }
 
   // 3. Progresso inicial (marca apenas as 2 primeiras lições se o usuário ainda não tem progresso)
