@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -20,6 +21,7 @@ interface AuthScreenProps {
   initialMode?: "login" | "register";
   authError?: string | null;
   googleConfigured: boolean;
+  allowDemoLogin?: boolean;
 }
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -59,6 +61,7 @@ export function AuthScreen({
   initialMode = "login",
   authError,
   googleConfigured,
+  allowDemoLogin = true,
 }: AuthScreenProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">(initialMode);
@@ -186,8 +189,8 @@ export function AuthScreen({
             Aprenda programação como se estivesse dentro de um time de engenharia.
           </h1>
           <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
-            Receba chamados reais na sua mesa 2D, domine 5 trilhas oficiais prontas, dispute o
-            ranking semanal com seus amigos e evolua de Estagiário até Tech Lead.
+            Domine Lógica de Programação, Python e JavaScript com didática passo a passo, resolva
+            chamados reais na sua mesa 2D e evolua de Estagiário até Tech Lead.
           </p>
         </div>
 
@@ -226,9 +229,9 @@ export function AuthScreen({
           </div>
           <div className="rounded-xl border border-line bg-surface p-3.5">
             <BookOpen className="mb-2 h-4 w-4 text-sage" />
-            <p className="text-xs font-bold text-ink">5 Trilhas Prontas</p>
+            <p className="text-xs font-bold text-ink">3 Trilhas Didáticas</p>
             <p className="mt-0.5 text-[11px] text-ink-muted">
-              JavaScript, TypeScript, Python, SQL e React/Next.js completos.
+              Lógica, Python (3 Mundos) e JavaScript explicados do zero.
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-3.5">
@@ -450,22 +453,36 @@ export function AuthScreen({
             </form>
           )}
 
-          {/* Acesso Rápido Demo */}
-          <div className="mt-5 border-t border-line pt-4">
-            <button
-              type="button"
-              disabled={demoLoading}
-              onClick={handleDemoLogin}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink-muted transition hover:border-line-active hover:text-ink disabled:opacity-50"
-            >
-              {demoLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5 text-sage" />
-              )}
-              <span>Explorar rápido com conta demo (@devlearner)</span>
-            </button>
-          </div>
+          {/* Acesso Rápido Demo (Dev ou quando habilitado) */}
+          {allowDemoLogin && (
+            <div className="mt-5 border-t border-line pt-4">
+              <button
+                type="button"
+                disabled={demoLoading}
+                onClick={handleDemoLogin}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink-muted transition hover:border-line-active hover:text-ink disabled:opacity-50"
+              >
+                {demoLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 text-sage" />
+                )}
+                <span>Explorar rápido com conta demo (@devlearner)</span>
+              </button>
+            </div>
+          )}
+
+          <p className="mt-4 text-center text-[11px] text-ink-subtle">
+            Ao continuar, você concorda com nossos{" "}
+            <Link href="/termos" className="underline hover:text-ink">
+              Termos de Uso
+            </Link>{" "}
+            e{" "}
+            <Link href="/privacidade" className="underline hover:text-ink">
+              Política de Privacidade
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </div>

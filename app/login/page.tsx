@@ -15,11 +15,15 @@ async function LoginContent({
     redirect("/");
   }
 
+  const allowDemoLogin =
+    process.env.NODE_ENV !== "production" || process.env.ENABLE_DEMO_LOGIN === "true";
+
   return (
     <AuthScreen
       initialMode={params.mode === "register" ? "register" : "login"}
       authError={params.authError ?? null}
       googleConfigured={isGoogleOAuthConfigured()}
+      allowDemoLogin={allowDemoLogin}
     />
   );
 }

@@ -68,6 +68,7 @@ async function ProfileContent() {
       currentUser={currentUserData}
       allProfiles={switchableProfiles}
       initialFriendIds={friendIds}
+      allowAccountSwitch={process.env.NODE_ENV !== "production"}
     />
   );
 }

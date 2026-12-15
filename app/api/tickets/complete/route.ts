@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
-import { getTicketByCode, runTicketTests } from "@/lib/office-tickets";
+import { getTicketByCode } from "@/lib/office-tickets";
+import { runTicketTestsOnServer } from "@/lib/server-ticket-runner";
 
 export async function POST(request: Request) {
   try {
@@ -51,8 +52,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validação oficial server-side da solução enviada
-    const evaluation = runTicketTests(ticket.code, code);
+    // Validação oficial server-side em sandbox node:vm com timeout
+    const evaluation = runTicketTestsOnServer(ticket.code, code);
 
     if (evaluation.allPassed) {
       const result = await prisma.$transaction(async (tx) => {

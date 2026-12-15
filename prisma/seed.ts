@@ -1,7 +1,7 @@
 import { Difficulty, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { serializeLessonContent, type LessonContentPayload } from "../lib/lesson-content";
-import { EXTRA_OFFICIAL_TRACKS } from "./official-tracks";
+import { OFFICIAL_TRACKS } from "./official-tracks";
 
 interface SeedLesson {
   title: string;
@@ -647,61 +647,22 @@ async function main() {
 
   console.log(`✅ Usuário principal garantido: ${mainUser.email} (${mainUser.username})`);
 
-  // 2. Trilha Oficial Completa: Fundamentos de JavaScript
-  const trackSlug = "fundamentos-de-javascript";
-  let jsTrack = await prisma.track.findUnique({
-    where: { slug: trackSlug },
-    include: {
-      modules: {
-        orderBy: { order: "asc" },
-        include: {
-          lessons: { orderBy: { order: "asc" } },
-        },
-      },
+  // 2. Trilhas Oficiais Didáticas (Lógica de Programação, Python 3 Mundos e JavaScript Moderno)
+  const allowedOfficialSlugs = [
+    ...OFFICIAL_TRACKS.map((t) => t.slug),
+    "fundamentos-de-javascript",
+  ];
+
+  // Remove trilhas oficiais antigas fora do catálogo inicial de 3 trilhas (preserva trilhas de IA)
+  await prisma.track.deleteMany({
+    where: {
+      isAiGenerated: false,
+      slug: { notIn: allowedOfficialSlugs },
     },
   });
 
-  if (!jsTrack) {
-    jsTrack = await prisma.track.create({
-      data: {
-        title: "Fundamentos de JavaScript",
-        description:
-          "Construa uma base sólida em JavaScript moderno: do escopo de variáveis e tipos até programação funcional e assincronicidade com async/await.",
-        slug: trackSlug,
-        isAiGenerated: false,
-        modules: {
-          create: JS_FUNDAMENTALS_MODULES.map((mod) => ({
-            title: mod.title,
-            description: mod.description,
-            order: mod.order,
-            lessons: {
-              create: mod.lessons.map((lesson) => ({
-                title: lesson.title,
-                content: serializeLessonContent(lesson.payload),
-                order: lesson.order,
-                xpReward: lesson.xpReward,
-                difficulty: lesson.difficulty,
-              })),
-            },
-          })),
-        },
-      },
-      include: {
-        modules: {
-          orderBy: { order: "asc" },
-          include: {
-            lessons: { orderBy: { order: "asc" } },
-          },
-        },
-      },
-    });
-    console.log(`✅ Trilha oficial criada: ${jsTrack.title} (${jsTrack.modules.length} módulos)`);
-  } else {
-    console.log(`ℹ️ Trilha oficial já existe: ${jsTrack.title}`);
-  }
-
-  // 2b. Demais Trilhas Oficiais Prontas (TypeScript, Python, SQL, React/Next.js)
-  for (const trackDef of EXTRA_OFFICIAL_TRACKS) {
+  // 2a. Lógica de Programação e Python do Zero (Mundos 1, 2 e 3)
+  for (const trackDef of OFFICIAL_TRACKS) {
     const existingTrack = await prisma.track.findUnique({
       where: { slug: trackDef.slug },
     });
@@ -735,6 +696,59 @@ async function main() {
     } else {
       console.log(`ℹ️ Trilha oficial já existe: ${existingTrack.title}`);
     }
+  }
+
+  // 2b. Trilha Oficial 3: Fundamentos de JavaScript
+  const trackSlug = "fundamentos-de-javascript";
+  let jsTrack = await prisma.track.findUnique({
+    where: { slug: trackSlug },
+    include: {
+      modules: {
+        orderBy: { order: "asc" },
+        include: {
+          lessons: { orderBy: { order: "asc" } },
+        },
+      },
+    },
+  });
+
+  if (!jsTrack) {
+    jsTrack = await prisma.track.create({
+      data: {
+        title: "JavaScript Moderno Passo a Passo",
+        description:
+          "Construa uma base sólida em JavaScript moderno com exemplos práticos e teste de mesa: variáveis na memória, funções, arrays e async/await.",
+        slug: trackSlug,
+        isAiGenerated: false,
+        modules: {
+          create: JS_FUNDAMENTALS_MODULES.map((mod) => ({
+            title: mod.title,
+            description: mod.description,
+            order: mod.order,
+            lessons: {
+              create: mod.lessons.map((lesson) => ({
+                title: lesson.title,
+                content: serializeLessonContent(lesson.payload),
+                order: lesson.order,
+                xpReward: lesson.xpReward,
+                difficulty: lesson.difficulty,
+              })),
+            },
+          })),
+        },
+      },
+      include: {
+        modules: {
+          orderBy: { order: "asc" },
+          include: {
+            lessons: { orderBy: { order: "asc" } },
+          },
+        },
+      },
+    });
+    console.log(`✅ Trilha oficial criada: ${jsTrack.title} (${jsTrack.modules.length} módulos)`);
+  } else {
+    console.log(`ℹ️ Trilha oficial já existe: ${jsTrack.title}`);
   }
 
   // 3. Progresso inicial (marca apenas as 2 primeiras lições se o usuário ainda não tem progresso)

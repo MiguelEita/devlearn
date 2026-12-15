@@ -14,9 +14,26 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevLearn — Comunidade e Prática de Programação",
+  title: {
+    default: "DevLearn — Aprenda Programação na Prática",
+    template: "%s | DevLearn",
+  },
   description:
-    "Plataforma de prática de programação com trilhas interativas, ranking semanal, grupos de estudo e comunidade dev.",
+    "Aprenda Lógica, Python e JavaScript com didática passo a passo, resolva chamados reais no Modo Escritório 2D pixel art, dispute o ranking semanal e estude em grupos.",
+  openGraph: {
+    title: "DevLearn — Plataforma Gamificada de Programação",
+    description:
+      "Trilhas didáticas de Lógica, Python e JavaScript + Modo Escritório 2D com chamados de empresa e comunidade dev.",
+    type: "website",
+    locale: "pt_BR",
+    siteName: "DevLearn",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "DevLearn — Aprenda Programação na Prática",
+    description:
+      "Resolva chamados reais em um estúdio 2D pixel art e domine Lógica, Python e JavaScript.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

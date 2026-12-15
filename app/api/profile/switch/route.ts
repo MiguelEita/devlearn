@@ -4,6 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { attachSessionCookie } from "@/lib/auth";
 
 export async function POST(request: Request) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "Alternância rápida de contas desabilitada em produção." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => null)) as { userId?: unknown } | null;
     const userId = typeof body?.userId === "string" ? body.userId.trim() : "";

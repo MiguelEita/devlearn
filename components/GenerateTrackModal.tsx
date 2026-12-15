@@ -1,33 +1,86 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, Plus, Wand2, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  Plus,
+  Upload,
+  Wand2,
+  X,
+} from "lucide-react";
 
 const TOPIC_SUGGESTIONS = [
-  "Python para Análise de Dados",
-  "React Hooks na Prática",
+  "Estruturas de Dados e Pilhas",
+  "HTML e CSS Moderno",
   "SQL e Consultas Relacionais",
-  "TypeScript Avançado",
-  "Docker e Containers para Devs",
+  "Git e GitHub na Prática",
+  "React Hooks do Zero",
 ];
 
 const LEVELS = ["Iniciante", "Intermediário", "Avançado"];
+const MAX_SOURCE_CHARS = 12000;
 
 export function GenerateTrackModal() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"topic" | "file">("topic");
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState("Iniciante");
+
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [sourceMaterial, setSourceMaterial] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successTitle, setSuccessTitle] = useState<string | null>(null);
 
+  async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+
+    if (file.name.toLowerCase().endsWith(".pdf")) {
+      setFileName(null);
+      setSourceMaterial("");
+      setError(
+        "Leitura direta de PDF chega na próxima atualização! Por enquanto, envie arquivos de texto/anotações (.md, .txt, .py, .js, .ts, .sql) ou cole o conteúdo abaixo."
+      );
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const trimmed = text.trim();
+      if (trimmed.length < 20) {
+        setError("O arquivo parece muito curto. Envie anotações com pelo menos 20 caracteres.");
+        return;
+      }
+      setFileName(file.name);
+      setSourceMaterial(trimmed.slice(0, MAX_SOURCE_CHARS));
+      if (!topic.trim()) {
+        const cleanTitle = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+        setTopic(cleanTitle);
+      }
+    } catch {
+      setError("Não foi possível ler o arquivo selecionado.");
+    }
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = topic.trim();
+
+    if (tab === "file" && sourceMaterial.trim().length < 20) {
+      setError("Envie um arquivo de estudo (.md, .txt, código) ou cole o material abaixo.");
+      return;
+    }
+
     if (trimmed.length < 3) {
-      setError("Digite um tema com pelo menos 3 caracteres.");
+      setError("Digite um título ou tema com pelo menos 3 caracteres.");
       return;
     }
 
@@ -39,7 +92,12 @@ export function GenerateTrackModal() {
       const res = await fetch("/api/tracks/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: trimmed, level }),
+        body: JSON.stringify({
+          topic: trimmed,
+          level,
+          sourceMaterial: tab === "file" ? sourceMaterial.trim() : undefined,
+          fileName: tab === "file" ? fileName ?? undefined : undefined,
+        }),
       });
 
       const data = (await res.json().catch(() => ({}))) as {
@@ -54,6 +112,8 @@ export function GenerateTrackModal() {
 
       setSuccessTitle(data.track?.title || trimmed);
       setTopic("");
+      setSourceMaterial("");
+      setFileName(null);
       router.refresh();
 
       setTimeout(() => {
@@ -79,7 +139,7 @@ export function GenerateTrackModal() {
         className="inline-flex items-center justify-center gap-2 rounded-lg border border-line-active bg-elevated px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-ember hover:bg-hover active:scale-[0.99]"
       >
         <Plus className="h-4 w-4 stroke-[2.5]" />
-        <span>Nova Trilha (IA)</span>
+        <span>Criar Trilha Sob Demanda</span>
       </button>
 
       {open && (
@@ -89,7 +149,7 @@ export function GenerateTrackModal() {
           aria-modal="true"
           aria-labelledby="ai-modal-title"
         >
-          <div className="relative w-full max-w-lg rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => !loading && setOpen(false)}
@@ -100,7 +160,7 @@ export function GenerateTrackModal() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mb-5 flex items-center gap-3">
+            <div className="mb-4 flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-active bg-elevated text-ember">
                 <Wand2 className="h-4 w-4" />
               </div>
@@ -109,18 +169,87 @@ export function GenerateTrackModal() {
                   Montar Trilha Sob Demanda
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Informe o assunto para estruturar módulos, teoria e exercícios práticos.
+                  Gere módulos didáticos por tema ou a partir dos seus arquivos de aula.
                 </p>
               </div>
             </div>
 
+            {/* Abas: Por Tema | Por Arquivo de Matéria */}
+            <div className="mb-4 grid grid-cols-2 rounded-lg border border-line bg-canvas p-1 text-xs font-semibold">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setTab("topic");
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
+                  tab === "topic" ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                <span>Por Tema</span>
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setTab("file");
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
+                  tab === "file" ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Upload className="h-3.5 w-3.5 text-ember" />
+                <span>De Arquivo de Estudo</span>
+              </button>
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
+              {tab === "file" && (
+                <div className="space-y-3">
+                  <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-active bg-canvas px-4 py-5 text-center transition hover:border-ember">
+                    <FileText className="h-6 w-6 text-ember" />
+                    <span className="text-xs font-semibold text-ink">
+                      {fileName
+                        ? `Arquivo carregado: ${fileName}`
+                        : "Clique para selecionar um arquivo (.md, .txt, .py, .js, .ts, .sql)"}
+                    </span>
+                    <span className="font-mono text-[10px] text-ink-subtle">
+                      Suporte nativo a PDF e slides entra em breve • até {MAX_SOURCE_CHARS} caracteres
+                    </span>
+                    <input
+                      type="file"
+                      accept=".txt,.md,.markdown,.js,.ts,.tsx,.py,.sql,.json,.html,.css,.pdf"
+                      onChange={handleFileSelect}
+                      disabled={loading}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                      Conteúdo extraído (ou cole suas anotações da matéria aqui)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={sourceMaterial}
+                      onChange={(e) => setSourceMaterial(e.target.value.slice(0, MAX_SOURCE_CHARS))}
+                      disabled={loading}
+                      placeholder="Cole o resumo da aula, apostila ou código que você quer transformar em trilha interativa..."
+                      className="w-full resize-none rounded-lg border border-line-active bg-canvas p-3 font-mono text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="ai-topic-input"
                   className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted"
                 >
-                  Tema da trilha
+                  {tab === "file" ? "Nome da trilha gerada" : "Tema da trilha"}
                 </label>
                 <input
                   id="ai-topic-input"
@@ -128,24 +257,30 @@ export function GenerateTrackModal() {
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
                   disabled={loading}
-                  placeholder="Ex: Python para Análise de Dados ou React Hooks"
+                  placeholder={
+                    tab === "file"
+                      ? "Ex: Revisão de Prova — Estruturas de Dados"
+                      : "Ex: Estruturas de Dados ou Git na Prática"
+                  }
                   className="w-full rounded-lg border border-line-active bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder-ink-subtle outline-none transition focus:border-ember disabled:opacity-60"
                 />
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {TOPIC_SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => setTopic(suggestion)}
-                    className="rounded-md border border-line bg-elevated px-2.5 py-1 text-xs text-ink-muted transition hover:border-line-active hover:text-ink disabled:opacity-50"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
+              {tab === "topic" && (
+                <div className="flex flex-wrap gap-1.5">
+                  {TOPIC_SUGGESTIONS.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setTopic(suggestion)}
+                      className="rounded-md border border-line bg-elevated px-2.5 py-1 text-xs text-ink-muted transition hover:border-line-active hover:text-ink disabled:opacity-50"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div>
                 <span className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">

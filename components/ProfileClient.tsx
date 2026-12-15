@@ -25,6 +25,7 @@ import {
   getWeeklyLeague,
 } from "@/lib/avatar-presets";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LogoutButton } from "@/components/LogoutButton";
 
 export interface ProfileUserData {
   id: string;
@@ -62,12 +63,14 @@ interface ProfileClientProps {
   currentUser: ProfileUserData;
   allProfiles: SwitchableProfile[];
   initialFriendIds: string[];
+  allowAccountSwitch: boolean;
 }
 
 export function ProfileClient({
   currentUser,
   allProfiles,
   initialFriendIds,
+  allowAccountSwitch,
 }: ProfileClientProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"edit" | "friends" | "create">("edit");
@@ -356,21 +359,23 @@ export function ProfileClient({
               <UserPlus className="h-3.5 w-3.5 text-sage" />
               <span>Amigos &amp; Buscar Pessoas ({friendIds.size})</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("create");
-                setFeedback(null);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
-                mode === "create"
-                  ? "bg-elevated text-ink"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5 text-ochre" />
-              <span>Criar Novo Perfil</span>
-            </button>
+            {allowAccountSwitch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("create");
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
+                  mode === "create"
+                    ? "bg-elevated text-ink"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Users className="h-3.5 w-3.5 text-ochre" />
+                <span>Criar Perfil (Dev)</span>
+              </button>
+            )}
           </div>
 
           {mode === "edit" && (
@@ -809,69 +814,91 @@ export function ProfileClient({
           )}
         </div>
 
-        {/* Sidebar: Trocar Conta */}
+        {/* Sidebar: Conta / Segurança (ou Alternar Conta em Dev Local) */}
         <aside className="lg:col-span-4">
-          <div className="sticky top-20 rounded-xl border border-line bg-surface p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Users className="h-4 w-4 text-ember" />
-              <h2 className="text-sm font-bold text-ink">Alternar Conta</h2>
-            </div>
-            <p className="mb-4 text-xs text-ink-muted">
-              Troque entre os perfis cadastrados no banco para testar competições e grupos.
-            </p>
+          {allowAccountSwitch ? (
+            <div className="sticky top-20 rounded-xl border border-line bg-surface p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-ember" />
+                  <h2 className="text-sm font-bold text-ink">Alternar Conta (Dev)</h2>
+                </div>
+                <LogoutButton showLabel />
+              </div>
+              <p className="mb-4 text-xs text-ink-muted">
+                Disponível apenas em desenvolvimento local para testar competições e grupos entre
+                perfis.
+              </p>
 
-            <div className="space-y-2">
-              {allProfiles.map((prof) => {
-                const isActive = prof.id === currentUser.id;
-                const isBusy = switchingId === prof.id;
+              <div className="space-y-2">
+                {allProfiles.map((prof) => {
+                  const isActive = prof.id === currentUser.id;
+                  const isBusy = switchingId === prof.id;
 
-                return (
-                  <button
-                    key={prof.id}
-                    type="button"
-                    disabled={isActive || isBusy}
-                    onClick={() => handleSwitchProfile(prof.id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition ${
-                      isActive
-                        ? "border-ember/50 bg-elevated"
-                        : "border-line bg-canvas hover:border-line-active"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <UserAvatar
-                        name={prof.name}
-                        username={prof.username}
-                        avatarUrl={prof.avatarUrl}
-                        avatarColor={prof.avatarColor}
-                        avatarIcon={prof.avatarIcon}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-ink">
-                          {prof.name || prof.username}
-                        </p>
-                        <p className="truncate font-mono text-[11px] text-ink-subtle">
-                          @{prof.username} • {prof.weeklyXp} XP/sem
-                        </p>
+                  return (
+                    <button
+                      key={prof.id}
+                      type="button"
+                      disabled={isActive || isBusy}
+                      onClick={() => handleSwitchProfile(prof.id)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition ${
+                        isActive
+                          ? "border-ember/50 bg-elevated"
+                          : "border-line bg-canvas hover:border-line-active"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <UserAvatar
+                          name={prof.name}
+                          username={prof.username}
+                          avatarUrl={prof.avatarUrl}
+                          avatarColor={prof.avatarColor}
+                          avatarIcon={prof.avatarIcon}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-ink">
+                            {prof.name || prof.username}
+                          </p>
+                          <p className="truncate font-mono text-[11px] text-ink-subtle">
+                            @{prof.username} • {prof.weeklyXp} XP/sem
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    {isBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ember" />
-                    ) : isActive ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded bg-ember/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-ember">
-                        <Check className="h-3 w-3" /> Ativo
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[11px] font-medium text-ink-muted">
-                        Entrar
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {isBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ember" />
+                      ) : isActive ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-ember/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-ember">
+                          <Check className="h-3 w-3" /> Ativo
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[11px] font-medium text-ink-muted">
+                          Entrar
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="sticky top-20 space-y-4 rounded-xl border border-line bg-surface p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-ink">Sua Conta</h2>
+                <LogoutButton showLabel />
+              </div>
+              <div className="space-y-2 rounded-lg border border-line bg-canvas p-3.5 text-xs">
+                <p className="text-ink-subtle">E-mail conectado</p>
+                <p className="font-mono font-medium text-ink">{currentUser.email}</p>
+              </div>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Sua sessão está protegida por cookie HttpOnly assinado. Use a aba{" "}
+                <strong className="text-ink">Amigos &amp; Buscar Pessoas</strong> para encontrar
+                colegas pelo @username.
+              </p>
+            </div>
+          )}
         </aside>
       </div>
     </div>

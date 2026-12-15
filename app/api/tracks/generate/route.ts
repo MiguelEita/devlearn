@@ -83,10 +83,18 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as {
       topic?: unknown;
       level?: unknown;
+      sourceMaterial?: unknown;
+      fileName?: unknown;
     } | null;
 
     const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
     const level = typeof body?.level === "string" ? body.level.trim() : "Iniciante";
+    const sourceMaterial =
+      typeof body?.sourceMaterial === "string"
+        ? body.sourceMaterial.trim().slice(0, 12000)
+        : "";
+    const fileName =
+      typeof body?.fileName === "string" ? body.fileName.trim().slice(0, 120) : "";
 
     if (topic.length < 3 || topic.length > 120) {
       return NextResponse.json(
@@ -176,7 +184,9 @@ Regras obrigatórias:
           { role: "system", content: systemPrompt },
           {
             role: "user",
-            content: `Crie uma trilha prática e gamificada sobre "${topic}" voltada para o nível "${level}".`,
+            content: sourceMaterial
+              ? `Crie uma trilha extremamente didática (com analogias do dia a dia, passo a passo e teste de mesa, no estilo do professor Gustavo Guanabara) sobre "${topic}" (nível "${level}") baseada fielmente no material de estudo enviado${fileName ? ` (${fileName})` : ""}:\n\n---\n${sourceMaterial}\n---`
+              : `Crie uma trilha prática, gamificada e super didática (com analogias reais, passo a passo e teste de mesa, no estilo do professor Gustavo Guanabara) sobre "${topic}" voltada para o nível "${level}".`,
           },
         ],
       }),

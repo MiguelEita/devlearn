@@ -13,6 +13,15 @@ export async function POST(request: Request) {
     } | null;
 
     if (body?.demo === true) {
+      const demoAllowed =
+        process.env.NODE_ENV !== "production" || process.env.ENABLE_DEMO_LOGIN === "true";
+      if (!demoAllowed) {
+        return NextResponse.json(
+          { error: "Login de demonstração desabilitado em produção. Crie sua conta gratuita!" },
+          { status: 403 }
+        );
+      }
+
       let demoUser = await prisma.user.findUnique({
         where: { email: DEFAULT_USER_EMAIL },
       });
