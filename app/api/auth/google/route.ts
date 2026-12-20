@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { OAUTH_STATE_COOKIE } from "@/lib/auth";
+import { OAUTH_STATE_COOKIE, resolveRequestOrigin } from "@/lib/auth";
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || url.origin;
+  const origin = resolveRequestOrigin(request);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
@@ -27,7 +26,7 @@ export async function GET(request: Request) {
   response.cookies.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: origin.startsWith("https://"),
     path: "/",
     maxAge: 60 * 10, // 10 minutos
   });

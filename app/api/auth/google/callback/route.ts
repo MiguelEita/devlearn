@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { attachSessionCookie, OAUTH_STATE_COOKIE } from "@/lib/auth";
+import {
+  attachSessionCookie,
+  OAUTH_STATE_COOKIE,
+  resolveRequestOrigin,
+} from "@/lib/auth";
 
 function buildBaseUsername(email: string, name?: string): string {
   const source = name?.trim() || email.split("@")[0] || "dev";
@@ -17,7 +21,7 @@ function buildBaseUsername(email: string, name?: string): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || url.origin;
+  const origin = resolveRequestOrigin(request);
   const code = url.searchParams.get("code");
   const returnedState = url.searchParams.get("state");
   const oauthError = url.searchParams.get("error");
@@ -127,8 +131,12 @@ export async function GET(request: Request) {
 
     revalidatePath("/");
     const response = NextResponse.redirect(`${origin}/`);
-    response.cookies.set(OAUTH_STATE_COOKIE, "", { path: "/", maxAge: 0 });
-    attachSessionCookie(response, user.id);
+    response.cookies.set(OAUTH_STATE_COOKIE, "", {
+      path: "/",
+      maxAge: 0,
+      secure: origin.startsWith("https://"),
+    });
+    attachSessionCookie(response, user.id, { secure: origin.startsWith("https://") });
     return response;
   } catch (error) {
     console.error("Erro em GET /api/auth/google/callback:", error);

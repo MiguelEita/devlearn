@@ -55,12 +55,37 @@ export function verifySessionToken(token: string): string | null {
   }
 }
 
-export function attachSessionCookie(response: NextResponse, userId: string): void {
+export function resolveRequestOrigin(request: Request): string {
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    return envUrl.replace(/\/+$/, "");
+  }
+
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    const proto = forwardedProto || "https";
+    return `${proto}://${forwardedHost}`.replace(/\/+$/, "");
+  }
+
+  return new URL(request.url).origin.replace(/\/+$/, "");
+}
+
+export function attachSessionCookie(
+  response: NextResponse,
+  userId: string,
+  options?: { secure?: boolean }
+): void {
   const token = signSessionToken(userId);
+  const isSecure =
+    options?.secure ??
+    (process.env.NODE_ENV === "production" &&
+      !process.env.NEXT_PUBLIC_APP_URL?.trim().startsWith("http://localhost"));
+
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
     path: "/",
     maxAge: 60 * 60 * 24 * 30, // 30 dias
   });
