@@ -13,7 +13,6 @@ import {
   Loader2,
   Lock,
   Play,
-  RefreshCw,
   Rocket,
   RotateCcw,
   Terminal,
@@ -31,6 +30,7 @@ import {
 import { OfficeScene2D } from "@/components/OfficeScene2D";
 import { TicketLivePreview } from "@/components/TicketLivePreview";
 import { PixelNpcSprite } from "@/components/PixelSprites";
+import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 
 interface OfficeModeClientProps {
   initialUser: {
@@ -108,7 +108,6 @@ export function OfficeModeClient({
   } | null>(null);
 
   const [deploying, setDeploying] = useState(false);
-  const [restoringLives, setRestoringLives] = useState(false);
   const [lives, setLives] = useState(initialUser.lives);
 
   const currentCode = codeByTicket[activeTicket.code] ?? activeTicket.starterCode;
@@ -202,24 +201,6 @@ export function OfficeModeClient({
       }
     } finally {
       setDeploying(false);
-    }
-  }
-
-  async function handleRestoreLives() {
-    setRestoringLives(true);
-    try {
-      const res = await fetch("/api/lives/restore", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as {
-        user?: { lives: number };
-      };
-      if (res.ok && data.user) {
-        setLives(data.user.lives);
-        setMissionState("idle");
-        setCustomNpcSpeech("Vidas restauradas! Bora resolver esse chamado!");
-        router.refresh();
-      }
-    } finally {
-      setRestoringLives(false);
     }
   }
 
@@ -513,19 +494,19 @@ export function OfficeModeClient({
               </div>
 
               {isBlocked ? (
-                <button
-                  type="button"
-                  disabled={restoringLives}
-                  onClick={handleRestoreLives}
-                  className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] hover:bg-ember-hover"
-                >
-                  {restoringLives ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                  <span>Sem vidas — Restaurar para Deploy</span>
-                </button>
+                <PracticeLifeModal
+                  lives={lives}
+                  maxLives={initialUser.maxLives}
+                  variant="button"
+                  buttonLabel="Sem vidas — Revisar para +1 vida"
+                  onLifeEarned={(newLives) => {
+                    setLives(newLives);
+                    setMissionState("idle");
+                    setCustomNpcSpeech(
+                      "Boa! Você recuperou 1 vida na revisão. Agora bora subir esse deploy!"
+                    );
+                  }}
+                />
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <button

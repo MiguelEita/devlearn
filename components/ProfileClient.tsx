@@ -26,6 +26,11 @@ import {
 } from "@/lib/avatar-presets";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
+import { AchievementsPanel } from "@/components/AchievementsPanel";
+import type {
+  AchievementItem,
+  ActivityCalendarData,
+} from "@/lib/achievements";
 
 export interface ProfileUserData {
   id: string;
@@ -63,6 +68,8 @@ interface ProfileClientProps {
   currentUser: ProfileUserData;
   allProfiles: SwitchableProfile[];
   initialFriendIds: string[];
+  achievements: AchievementItem[];
+  activityCalendar: ActivityCalendarData;
   allowAccountSwitch: boolean;
 }
 
@@ -70,10 +77,14 @@ export function ProfileClient({
   currentUser,
   allProfiles,
   initialFriendIds,
+  achievements,
+  activityCalendar,
   allowAccountSwitch,
 }: ProfileClientProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<"edit" | "friends" | "create">("edit");
+  const [mode, setMode] = useState<"achievements" | "edit" | "friends" | "create">(
+    "achievements"
+  );
 
   // Edição do perfil atual
   const [name, setName] = useState(currentUser.name ?? "");
@@ -322,6 +333,10 @@ export function ProfileClient({
           <span className="font-mono">{currentUser.xp} XP totais</span>
           <span>•</span>
           <span>{currentUser.completedLessons} lições concluídas</span>
+          <span>•</span>
+          <span className="font-mono text-ochre">
+            {achievements.filter((a) => a.unlocked).length}/{achievements.length} medalhas
+          </span>
         </div>
       </section>
 
@@ -329,6 +344,21 @@ export function ProfileClient({
         {/* Coluna Principal */}
         <div className="space-y-5 lg:col-span-8">
           <div className="inline-flex flex-wrap rounded-lg border border-line bg-surface p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("achievements");
+                setFeedback(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
+                mode === "achievements"
+                  ? "bg-elevated text-ink"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <Award className="h-3.5 w-3.5 text-ochre" />
+              <span>Conquistas &amp; Atividade</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -377,6 +407,13 @@ export function ProfileClient({
               </button>
             )}
           </div>
+
+          {mode === "achievements" && (
+            <AchievementsPanel
+              achievements={achievements}
+              calendar={activityCalendar}
+            />
+          )}
 
           {mode === "edit" && (
             <form

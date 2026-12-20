@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Flame, Heart, Terminal, Zap } from "lucide-react";
+import { Flame, Terminal, Zap } from "lucide-react";
 import { getCurrentUser } from "@/lib/current-user";
 import { NavLinks } from "@/components/NavLinks";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
+import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 
 async function NavbarRightSection() {
   const user = await getCurrentUser();
@@ -29,8 +30,6 @@ async function NavbarRightSection() {
     );
   }
 
-  const isLowLives = user.lives === 0;
-
   return (
     <div className="flex items-center gap-2 sm:gap-2.5">
       <GlobalSearch />
@@ -53,23 +52,11 @@ async function NavbarRightSection() {
           <span className="hidden text-[11px] font-normal text-ink-subtle xl:inline">XP</span>
         </div>
 
-        <div
-          title={
-            isLowLives
-              ? "Sem vidas disponíveis! Recupere para continuar tentando desafios."
-              : "Vidas restantes"
-          }
-          className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-xs font-semibold ${
-            isLowLives
-              ? "border-ember/60 bg-ember/15 text-ember"
-              : "border-line bg-surface text-ember"
-          }`}
-        >
-          <Heart className={`h-3.5 w-3.5 ${isLowLives ? "" : "fill-ember/25"}`} />
-          <span>
-            {user.lives}/{user.maxLives}
-          </span>
-        </div>
+        <PracticeLifeModal
+          lives={user.lives}
+          maxLives={user.maxLives}
+          variant="navbar"
+        />
 
         <Link
           href="/profile"

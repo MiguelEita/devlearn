@@ -4,6 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST() {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      {
+        error:
+          "Em produção, recupere vidas completando uma revisão prática (/api/lives/practice) ou aguardando a recarga automática.",
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const user = await getCurrentUser();
     if (!user) {

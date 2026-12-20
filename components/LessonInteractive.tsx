@@ -14,13 +14,13 @@ import {
   Lightbulb,
   Loader2,
   Lock,
-  RefreshCw,
   Terminal,
   XCircle,
   Zap,
 } from "lucide-react";
 import type { PublicLessonContent } from "@/lib/lesson-content";
 import { CodeBlock } from "@/components/CodeBlock";
+import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 
 interface LessonInteractiveProps {
   lesson: {
@@ -65,7 +65,6 @@ export function LessonInteractive({
   const router = useRouter();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [restoring, setRestoring] = useState(false);
 
   const [lives, setLives] = useState(initialUser.lives);
   const [maxLives] = useState(initialUser.maxLives);
@@ -178,24 +177,6 @@ export function LessonInteractive({
       });
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleRestoreLives() {
-    setRestoring(true);
-    try {
-      const res = await fetch("/api/lives/restore", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as {
-        user?: { lives: number; xp: number; streak: number };
-      };
-      if (res.ok && data.user) {
-        setLives(data.user.lives);
-        setNextLifeAt(null);
-        setFeedback(null);
-        router.refresh();
-      }
-    } finally {
-      setRestoring(false);
     }
   }
 
@@ -335,19 +316,16 @@ export function LessonInteractive({
               .
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                disabled={restoring}
-                onClick={handleRestoreLives}
-                className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] hover:bg-ember-hover disabled:opacity-60"
-              >
-                {restoring ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                <span>Restaurar Vidas (Prática)</span>
-              </button>
+              <PracticeLifeModal
+                lives={lives}
+                maxLives={maxLives}
+                variant="button"
+                buttonLabel="Revisar para ganhar +1 vida"
+                onLifeEarned={(newLives) => {
+                  setLives(newLives);
+                  setFeedback(null);
+                }}
+              />
               <Link
                 href="/"
                 className="rounded-lg border border-line px-4 py-2 text-xs font-semibold text-ink-muted hover:bg-elevated hover:text-ink"
