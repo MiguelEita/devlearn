@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { Difficulty } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/current-user";
 import { serializeLessonContent, type LessonContentPayload } from "@/lib/lesson-content";
+import { extractStudyFile, MAX_EXTRACTED_CHARS } from "@/lib/extract-study-file";
+
+export const maxDuration = 60;
 
 interface GeneratedLessonInput {
   title?: unknown;
@@ -78,23 +82,119 @@ function extractJsonObject(raw: string): string {
   return trimmed;
 }
 
+async function requestOpenRouterCompletion(params: {
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  useJsonFormat: boolean;
+}) {
+  const payload: Record<string, unknown> = {
+    model: params.model,
+    temperature: 0.65,
+    messages: [
+      { role: "system", content: params.systemPrompt },
+      { role: "user", content: params.userPrompt },
+    ],
+  };
+
+  if (params.useJsonFormat) {
+    payload.response_format = { type: "json_object" };
+  }
+
+  return fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+      "X-Title": "DevLearn Platform",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => null)) as {
-      topic?: unknown;
-      level?: unknown;
-      sourceMaterial?: unknown;
-      fileName?: unknown;
-    } | null;
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "Faça login para gerar trilhas sob demanda." },
+        { status: 401 }
+      );
+    }
 
-    const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
-    const level = typeof body?.level === "string" ? body.level.trim() : "Iniciante";
-    const sourceMaterial =
-      typeof body?.sourceMaterial === "string"
-        ? body.sourceMaterial.trim().slice(0, 12000)
-        : "";
-    const fileName =
-      typeof body?.fileName === "string" ? body.fileName.trim().slice(0, 120) : "";
+    // Proteção de cota diária por usuário em produção
+    const parsedLimit = Number(process.env.MAX_DAILY_AI_TRACKS ?? "");
+    const dailyLimit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.trunc(parsedLimit)
+        : process.env.NODE_ENV === "production"
+          ? 3
+          : 20;
+
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const createdLast24h = await prisma.track.count({
+      where: {
+        isAiGenerated: true,
+        createdById: user.id,
+        createdAt: { gte: since24h },
+      },
+    });
+
+    if (createdLast24h >= dailyLimit) {
+      return NextResponse.json(
+        {
+          error: `Você atingiu o limite de ${dailyLimit} trilhas geradas nas últimas 24 horas. Tente novamente mais tarde!`,
+        },
+        { status: 429 }
+      );
+    }
+
+    let topic = "";
+    let level = "Iniciante";
+    let sourceMaterial = "";
+    let fileName = "";
+
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData().catch(() => null);
+      if (!formData) {
+        return NextResponse.json({ error: "Formulário inválido." }, { status: 400 });
+      }
+      topic = String(formData.get("topic") ?? "").trim();
+      level = String(formData.get("level") ?? "Iniciante").trim() || "Iniciante";
+      const file = formData.get("file");
+      if (file instanceof File && file.size > 0) {
+        const extracted = await extractStudyFile(file);
+        sourceMaterial = extracted.text;
+        fileName = extracted.fileName;
+        if (!topic) {
+          topic = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+        }
+      } else {
+        sourceMaterial = String(formData.get("sourceMaterial") ?? "")
+          .trim()
+          .slice(0, MAX_EXTRACTED_CHARS);
+        fileName = String(formData.get("fileName") ?? "").trim().slice(0, 120);
+      }
+    } else {
+      const body = (await request.json().catch(() => null)) as {
+        topic?: unknown;
+        level?: unknown;
+        sourceMaterial?: unknown;
+        fileName?: unknown;
+      } | null;
+
+      topic = typeof body?.topic === "string" ? body.topic.trim() : "";
+      level = typeof body?.level === "string" ? body.level.trim() : "Iniciante";
+      sourceMaterial =
+        typeof body?.sourceMaterial === "string"
+          ? body.sourceMaterial.trim().slice(0, MAX_EXTRACTED_CHARS)
+          : "";
+      fileName =
+        typeof body?.fileName === "string" ? body.fileName.trim().slice(0, 120) : "";
+    }
 
     if (topic.length < 3 || topic.length > 120) {
       return NextResponse.json(
@@ -108,7 +208,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Chave OPENROUTER_API_KEY não configurada no arquivo .env. Adicione sua chave do OpenRouter e reinicie o servidor para gerar trilhas com IA.",
+            "Chave OPENROUTER_API_KEY não configurada. Adicione sua chave do OpenRouter nas variáveis de ambiente (Vercel / .env) para gerar trilhas.",
         },
         { status: 503 }
       );
@@ -116,12 +216,12 @@ export async function POST(request: Request) {
 
     const model = process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-4o-mini";
 
-    const systemPrompt = `Você é um arquiteto pedagógico da plataforma gamificada DevLearn.
-Gere uma trilha de estudos completa em Português do Brasil (pt-BR) sobre o tema solicitado.
-Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown extra), seguindo exatamente este formato:
+    const systemPrompt = `Você é um professor didático da plataforma gamificada DevLearn (inspirado na clareza, analogias do dia a dia e teste de mesa do professor Gustavo Guanabara).
+Gere uma trilha de estudos completa em Português do Brasil (pt-BR) sobre o tema ou material de estudo enviado.
+Responda EXCLUSIVAMENTE com um objeto JSON válido (sem texto fora do JSON), seguindo exatamente este formato:
 {
   "title": "Título curto e atrativo da trilha",
-  "description": "Descrição clara em 1 a 2 frases do que o dev vai dominar",
+  "description": "Descrição clara em 1 a 2 frases do que o estudante vai dominar",
   "modules": [
     {
       "title": "Módulo 1: Nome do Módulo",
@@ -134,11 +234,11 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown extra), seguind
           "xpReward": 20,
           "difficulty": "EASY",
           "theory": {
-            "summary": "Resumo objetivo do conceito",
+            "summary": "Resumo objetivo do conceito com analogia simples",
             "sections": [
               {
                 "heading": "Subtítulo explicativo",
-                "body": "Explicação didática e prática",
+                "body": "Explicação passo a passo didática e prática",
                 "code": {
                   "language": "javascript",
                   "snippet": "código de exemplo conciso e funcional"
@@ -149,7 +249,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown extra), seguind
           },
           "challenge": {
             "type": "multiple-choice",
-            "prompt": "Pergunta prática ou análise de código",
+            "prompt": "Pergunta prática ou teste de mesa",
             "codeTemplate": "opcional: trecho de código para analisar",
             "language": "javascript",
             "options": ["Opção A", "Opção B", "Opção C", "Opção D"],
@@ -166,38 +266,39 @@ Regras obrigatórias:
 - "difficulty" deve ser estritamente "EASY", "MEDIUM" ou "HARD".
 - "xpReward" deve ser um inteiro entre 15 e 50 coerente com a dificuldade.
 - Cada desafio deve ter exatamente 4 alternativas e "correctIndex" entre 0 e 3.
-- Use a linguagem de programação adequada ao tema em "language".`;
+- Use a linguagem de programação adequada ao tema/arquivo em "language".`;
 
-    const openRouterResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-        "X-Title": "DevLearn Platform",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.65,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: sourceMaterial
-              ? `Crie uma trilha extremamente didática (com analogias do dia a dia, passo a passo e teste de mesa, no estilo do professor Gustavo Guanabara) sobre "${topic}" (nível "${level}") baseada fielmente no material de estudo enviado${fileName ? ` (${fileName})` : ""}:\n\n---\n${sourceMaterial}\n---`
-              : `Crie uma trilha prática, gamificada e super didática (com analogias reais, passo a passo e teste de mesa, no estilo do professor Gustavo Guanabara) sobre "${topic}" voltada para o nível "${level}".`,
-          },
-        ],
-      }),
+    const userPrompt = sourceMaterial
+      ? `Crie uma trilha extremamente didática sobre "${topic}" (nível "${level}") baseada fielmente no material de estudo enviado${
+          fileName ? ` (${fileName})` : ""
+        }. Transforme os conceitos do arquivo em módulos progressivos, exemplos claros e exercícios práticos:\n\n---\n${sourceMaterial}\n---`
+      : `Crie uma trilha prática, gamificada e super didática sobre "${topic}" voltada para o nível "${level}".`;
+
+    let openRouterResponse = await requestOpenRouterCompletion({
+      apiKey,
+      model,
+      systemPrompt,
+      userPrompt,
+      useJsonFormat: true,
     });
+
+    // Fallback automático caso o modelo escolhido (ex: alguns modelos :free) não aceite response_format
+    if (openRouterResponse.status === 400) {
+      openRouterResponse = await requestOpenRouterCompletion({
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        useJsonFormat: false,
+      });
+    }
 
     if (!openRouterResponse.ok) {
       const errorText = await openRouterResponse.text().catch(() => "");
       console.error("Erro OpenRouter:", openRouterResponse.status, errorText);
       return NextResponse.json(
         {
-          error: `A API do OpenRouter retornou erro (${openRouterResponse.status}). Verifique sua OPENROUTER_API_KEY e créditos disponíveis.`,
+          error: `A API do OpenRouter retornou erro (${openRouterResponse.status}). Verifique sua OPENROUTER_API_KEY e o modelo configurado (${model}).`,
         },
         { status: 502 }
       );
@@ -233,7 +334,7 @@ Regras obrigatórias:
     const trackDescription =
       typeof parsed.description === "string" && parsed.description.trim().length > 0
         ? parsed.description.trim()
-        : `Trilha personalizada gerada por IA sobre ${topic}.`;
+        : `Trilha personalizada criada a partir de ${fileName || topic}.`;
 
     const rawModules = Array.isArray(parsed.modules) ? parsed.modules : [];
     if (rawModules.length === 0) {
@@ -401,6 +502,7 @@ Regras obrigatórias:
         description: trackDescription,
         slug: uniqueSlug,
         isAiGenerated: true,
+        createdById: user.id,
         modules: {
           create: normalizedModules.map((mod) => ({
             title: mod.title,
@@ -424,11 +526,17 @@ Regras obrigatórias:
 
     revalidatePath("/");
 
-    return NextResponse.json({ track: createdTrack }, { status: 201 });
+    return NextResponse.json(
+      {
+        track: createdTrack,
+        remainingToday: Math.max(0, dailyLimit - (createdLast24h + 1)),
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Erro em POST /api/tracks/generate:", error);
     return NextResponse.json(
-      { error: "Erro inesperado ao gerar trilha com IA." },
+      { error: "Erro inesperado ao gerar trilha." },
       { status: 500 }
     );
   }

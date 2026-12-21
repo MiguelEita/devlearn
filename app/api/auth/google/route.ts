@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { OAUTH_STATE_COOKIE, resolveRequestOrigin } from "@/lib/auth";
 
 export async function GET(request: Request) {
+  await connection();
   const origin = resolveRequestOrigin(request);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();

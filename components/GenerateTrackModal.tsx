@@ -22,17 +22,19 @@ const TOPIC_SUGGESTIONS = [
 ];
 
 const LEVELS = ["Iniciante", "Intermediário", "Avançado"];
-const MAX_SOURCE_CHARS = 12000;
+const MAX_SOURCE_CHARS = 15000;
 
 export function GenerateTrackModal() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"topic" | "file">("topic");
+  const [tab, setTab] = useState<"topic" | "file">("file");
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState("Iniciante");
 
   const [fileName, setFileName] = useState<string | null>(null);
+  const [fileMeta, setFileMeta] = useState<string | null>(null);
   const [sourceMaterial, setSourceMaterial] = useState("");
+  const [extracting, setExtracting] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,32 +43,60 @@ export function GenerateTrackModal() {
   async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setError(null);
 
-    if (file.name.toLowerCase().endsWith(".pdf")) {
-      setFileName(null);
-      setSourceMaterial("");
-      setError(
-        "Leitura direta de PDF chega na próxima atualização! Por enquanto, envie arquivos de texto/anotações (.md, .txt, .py, .js, .ts, .sql) ou cole o conteúdo abaixo."
-      );
+    setError(null);
+    setFileMeta(null);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("O arquivo excede o limite de 5 MB.");
       return;
     }
 
+    setExtracting(true);
     try {
-      const text = await file.text();
-      const trimmed = text.trim();
-      if (trimmed.length < 20) {
-        setError("O arquivo parece muito curto. Envie anotações com pelo menos 20 caracteres.");
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/tracks/extract", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        fileName?: string;
+        fileType?: string;
+        pages?: number;
+        text?: string;
+        charCount?: number;
+        truncated?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !data.text) {
+        setFileName(null);
+        setSourceMaterial("");
+        setError(data.error || "Não foi possível extrair texto do arquivo.");
         return;
       }
-      setFileName(file.name);
-      setSourceMaterial(trimmed.slice(0, MAX_SOURCE_CHARS));
+
+      setFileName(data.fileName || file.name);
+      setSourceMaterial(data.text);
+
+      const details: string[] = [];
+      if (data.fileType) details.push(data.fileType.toUpperCase());
+      if (data.pages) details.push(`${data.pages} pág.`);
+      if (data.charCount) details.push(`${data.charCount.toLocaleString("pt-BR")} chars`);
+      if (data.truncated) details.push("resumido ao limite");
+      setFileMeta(details.join(" • "));
+
       if (!topic.trim()) {
         const cleanTitle = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
         setTopic(cleanTitle);
       }
     } catch {
-      setError("Não foi possível ler o arquivo selecionado.");
+      setError("Falha de conexão ao ler o arquivo no servidor.");
+    } finally {
+      setExtracting(false);
     }
   }
 
@@ -75,7 +105,7 @@ export function GenerateTrackModal() {
     const trimmed = topic.trim();
 
     if (tab === "file" && sourceMaterial.trim().length < 20) {
-      setError("Envie um arquivo de estudo (.md, .txt, código) ou cole o material abaixo.");
+      setError("Envie um arquivo (PDF, DOCX, MD, TXT ou código) ou cole o material abaixo.");
       return;
     }
 
@@ -114,6 +144,7 @@ export function GenerateTrackModal() {
       setTopic("");
       setSourceMaterial("");
       setFileName(null);
+      setFileMeta(null);
       router.refresh();
 
       setTimeout(() => {
@@ -139,7 +170,7 @@ export function GenerateTrackModal() {
         className="inline-flex items-center justify-center gap-2 rounded-lg border border-line-active bg-elevated px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-ember hover:bg-hover active:scale-[0.99]"
       >
         <Plus className="h-4 w-4 stroke-[2.5]" />
-        <span>Criar Trilha Sob Demanda</span>
+        <span>Criar Trilha (PDF / Tema)</span>
       </button>
 
       {open && (
@@ -152,8 +183,8 @@ export function GenerateTrackModal() {
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
               type="button"
-              onClick={() => !loading && setOpen(false)}
-              disabled={loading}
+              onClick={() => !loading && !extracting && setOpen(false)}
+              disabled={loading || extracting}
               aria-label="Fechar modal"
               className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-muted transition hover:bg-elevated hover:text-ink disabled:opacity-50"
             >
@@ -162,23 +193,37 @@ export function GenerateTrackModal() {
 
             <div className="mb-4 flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-active bg-elevated text-ember">
-                <Wand2 className="h-4 w-4" />
+                <Upload className="h-4 w-4" />
               </div>
               <div>
                 <h2 id="ai-modal-title" className="text-base font-bold text-ink">
-                  Montar Trilha Sob Demanda
+                  Gerar Trilha a partir de Arquivo ou Tema
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Gere módulos didáticos por tema ou a partir dos seus arquivos de aula.
+                  Suba um PDF, Word (.docx), Markdown ou texto da sua matéria para virar trilha.
                 </p>
               </div>
             </div>
 
-            {/* Abas: Por Tema | Por Arquivo de Matéria */}
+            {/* Abas: De Arquivo | Por Tema */}
             <div className="mb-4 grid grid-cols-2 rounded-lg border border-line bg-canvas p-1 text-xs font-semibold">
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || extracting}
+                onClick={() => {
+                  setTab("file");
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
+                  tab === "file" ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Upload className="h-3.5 w-3.5 text-ember" />
+                <span>De Arquivo (PDF / DOCX)</span>
+              </button>
+              <button
+                type="button"
+                disabled={loading || extracting}
                 onClick={() => {
                   setTab("topic");
                   setError(null);
@@ -190,54 +235,56 @@ export function GenerateTrackModal() {
                 <Wand2 className="h-3.5 w-3.5" />
                 <span>Por Tema</span>
               </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setTab("file");
-                  setError(null);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
-                  tab === "file" ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                <Upload className="h-3.5 w-3.5 text-ember" />
-                <span>De Arquivo de Estudo</span>
-              </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {tab === "file" && (
                 <div className="space-y-3">
                   <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-active bg-canvas px-4 py-5 text-center transition hover:border-ember">
-                    <FileText className="h-6 w-6 text-ember" />
-                    <span className="text-xs font-semibold text-ink">
-                      {fileName
-                        ? `Arquivo carregado: ${fileName}`
-                        : "Clique para selecionar um arquivo (.md, .txt, .py, .js, .ts, .sql)"}
-                    </span>
-                    <span className="font-mono text-[10px] text-ink-subtle">
-                      Suporte nativo a PDF e slides entra em breve • até {MAX_SOURCE_CHARS} caracteres
-                    </span>
+                    {extracting ? (
+                      <>
+                        <Loader2 className="h-6 w-6 animate-spin text-ember" />
+                        <span className="text-xs font-semibold text-ink">
+                          Extraindo texto do arquivo...
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-6 w-6 text-ember" />
+                        <span className="text-xs font-semibold text-ink">
+                          {fileName
+                            ? fileName
+                            : "Clique para enviar PDF, DOCX, MD, TXT ou código"}
+                        </span>
+                        <span className="font-mono text-[10px] text-ink-subtle">
+                          {fileMeta
+                            ? fileMeta
+                            : "Formatos: .pdf, .docx, .md, .txt, .py, .js, .ts, .sql (máx. 5 MB)"}
+                        </span>
+                      </>
+                    )}
                     <input
                       type="file"
-                      accept=".txt,.md,.markdown,.js,.ts,.tsx,.py,.sql,.json,.html,.css,.pdf"
+                      accept=".pdf,.docx,.txt,.md,.markdown,.js,.jsx,.ts,.tsx,.py,.sql,.json,.html,.css"
                       onChange={handleFileSelect}
-                      disabled={loading}
+                      disabled={loading || extracting}
                       className="hidden"
                     />
                   </label>
 
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
-                      Conteúdo extraído (ou cole suas anotações da matéria aqui)
-                    </label>
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                      <span>Texto extraído (você pode revisar ou colar anotações)</span>
+                      <span>
+                        {sourceMaterial.length}/{MAX_SOURCE_CHARS}
+                      </span>
+                    </div>
                     <textarea
                       rows={4}
                       value={sourceMaterial}
                       onChange={(e) => setSourceMaterial(e.target.value.slice(0, MAX_SOURCE_CHARS))}
-                      disabled={loading}
-                      placeholder="Cole o resumo da aula, apostila ou código que você quer transformar em trilha interativa..."
+                      disabled={loading || extracting}
+                      placeholder="O texto do seu PDF/DOCX aparece aqui automaticamente — ou cole o conteúdo da aula..."
                       className="w-full resize-none rounded-lg border border-line-active bg-canvas p-3 font-mono text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
                     />
                   </div>
@@ -256,7 +303,7 @@ export function GenerateTrackModal() {
                   type="text"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  disabled={loading}
+                  disabled={loading || extracting}
                   placeholder={
                     tab === "file"
                       ? "Ex: Revisão de Prova — Estruturas de Dados"
@@ -291,7 +338,7 @@ export function GenerateTrackModal() {
                     <button
                       key={lvl}
                       type="button"
-                      disabled={loading}
+                      disabled={loading || extracting}
                       onClick={() => setLevel(lvl)}
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                         level === lvl
@@ -322,7 +369,7 @@ export function GenerateTrackModal() {
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || extracting}
                   onClick={() => setOpen(false)}
                   className="rounded-lg border border-line px-4 py-2 text-xs font-semibold text-ink-muted transition hover:bg-elevated hover:text-ink disabled:opacity-50"
                 >
@@ -330,7 +377,7 @@ export function GenerateTrackModal() {
                 </button>
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || extracting}
                   className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading ? (
@@ -339,7 +386,7 @@ export function GenerateTrackModal() {
                       <span>Montando trilha...</span>
                     </>
                   ) : (
-                    <span>Criar Trilha</span>
+                    <span>Gerar Trilha</span>
                   )}
                 </button>
               </div>
