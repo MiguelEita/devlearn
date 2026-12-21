@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -27,6 +27,7 @@ interface PracticeQuestionPayload {
   message?: string;
   isReviewFromCompleted?: boolean;
   lessonId?: string;
+  challengeToken?: string;
   lessonTitle?: string;
   trackTitle?: string;
   challenge?: PublicLessonChallenge;
@@ -59,26 +60,47 @@ export function PracticeLifeModal({
     lives: number;
     maxLives: number;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const isLowLives = lives === 0;
   const canPractice = lives < maxLives;
 
+  // Fecha o modal caso a rota seja ocultada pelo <Activity> do Next.js 16
+  useLayoutEffect(() => {
+    return () => {
+      setOpen(false);
+    };
+  }, []);
+
+  // Fecha ao pressionar Escape
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   const loadQuestion = useCallback(async () => {
     setLoadingQuestion(true);
-    setError(null);
+    setLoadError(null);
+    setSubmitError(null);
     setResult(null);
     setSelectedIndex(null);
     try {
       const res = await fetch("/api/lives/practice", { cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as PracticeQuestionPayload;
       if (!res.ok) {
-        setError(data.error || "Não foi possível carregar uma questão de revisão.");
+        setLoadError(data.error || "Não foi possível carregar uma questão de revisão.");
         return;
       }
       setQuestion(data);
     } catch {
-      setError("Erro de conexão ao carregar revisão.");
+      setLoadError("Erro de conexão ao carregar revisão.");
     } finally {
       setLoadingQuestion(false);
     }
@@ -91,15 +113,23 @@ export function PracticeLifeModal({
   }
 
   async function handleSubmit() {
-    if (selectedIndex === null || !question?.lessonId || submitting) return;
+    if (
+      selectedIndex === null ||
+      !question?.lessonId ||
+      !question?.challengeToken ||
+      submitting
+    ) {
+      return;
+    }
     setSubmitting(true);
-    setError(null);
+    setSubmitError(null);
     try {
       const res = await fetch("/api/lives/practice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lessonId: question.lessonId,
+          challengeToken: question.challengeToken,
           selectedIndex,
         }),
       });
@@ -112,7 +142,7 @@ export function PracticeLifeModal({
       };
 
       if (!res.ok) {
-        setError(data.error || "Erro ao validar resposta.");
+        setSubmitError(data.error || "Erro ao validar resposta.");
         return;
       }
 
@@ -132,7 +162,7 @@ export function PracticeLifeModal({
         router.refresh();
       }
     } catch {
-      setError("Falha de conexão ao validar revisão.");
+      setSubmitError("Falha de conexão ao validar revisão.");
     } finally {
       setSubmitting(false);
     }
@@ -148,7 +178,7 @@ export function PracticeLifeModal({
           title={
             canPractice
               ? "Clique para revisar uma lição e recuperar +1 vida!"
-              : "Suas vidas estão cheias (5/5)"
+              : `Suas vidas estão cheias (${maxLives}/${maxLives})`
           }
           className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-xs font-semibold transition ${
             isLowLives
@@ -172,7 +202,8 @@ export function PracticeLifeModal({
         <button
           type="button"
           onClick={handleOpen}
-          className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover"
+          disabled={!canPractice}
+          className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Heart className="h-3.5 w-3.5 fill-[#100F0E]" />
           <span>{buttonLabel}</span>
@@ -185,6 +216,9 @@ export function PracticeLifeModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="practice-life-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
         >
           <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
@@ -216,10 +250,10 @@ export function PracticeLifeModal({
                 <Loader2 className="h-6 w-6 animate-spin text-ember" />
                 <span>Separando uma questão de revisão para você...</span>
               </div>
-            ) : error ? (
+            ) : loadError ? (
               <div className="space-y-4">
                 <p className="rounded-lg border border-ember/40 bg-ember/10 p-3.5 text-xs text-ember">
-                  {error}
+                  {loadError}
                 </p>
                 <button
                   type="button"
@@ -282,6 +316,7 @@ export function PracticeLifeModal({
                         onClick={() => {
                           setSelectedIndex(idx);
                           if (result && !result.correct) setResult(null);
+                          if (submitError) setSubmitError(null);
                         }}
                         className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left text-xs transition ${
                           isWin
@@ -312,6 +347,12 @@ export function PracticeLifeModal({
                   })}
                 </div>
 
+                {submitError && (
+                  <p className="rounded-lg border border-ember/40 bg-ember/10 p-3 text-xs text-ember">
+                    {submitError}
+                  </p>
+                )}
+
                 {result && (
                   <div
                     className={`rounded-lg border p-3.5 text-xs ${
@@ -329,7 +370,9 @@ export function PracticeLifeModal({
                       <div className="space-y-1">
                         <p className="font-bold">
                           {result.correct
-                            ? `+1 vida recuperada! (${result.lives}/${result.maxLives})`
+                            ? result.lifeEarned
+                              ? `+1 vida recuperada! (${result.lives}/${result.maxLives})`
+                              : `Resposta correta! Vidas completas (${result.lives}/${result.maxLives})`
                             : "Quase lá — tente outra questão!"}
                         </p>
                         <p className="text-ink-muted">{result.explanation}</p>

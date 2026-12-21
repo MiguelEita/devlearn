@@ -110,9 +110,20 @@ export function OfficeModeClient({
   const [deploying, setDeploying] = useState(false);
   const [lives, setLives] = useState(initialUser.lives);
 
+  // Sincroniza vidas e chamados entregues quando o servidor entrega novos props (ex: após recuperar vida pela Navbar)
+  const completedPropKey = [...initialCompletedCodes].sort().join(",");
+  const [prevSyncKey, setPrevSyncKey] = useState(`${initialUser.lives}|${completedPropKey}`);
+  const currentSyncKey = `${initialUser.lives}|${completedPropKey}`;
+  if (prevSyncKey !== currentSyncKey) {
+    setPrevSyncKey(currentSyncKey);
+    setLives(initialUser.lives);
+    setCompletedCodes(new Set(initialCompletedCodes));
+  }
+
   const currentCode = codeByTicket[activeTicket.code] ?? activeTicket.starterCode;
   const career = getCareerRank(completedCodes.size);
   const isBlocked = lives <= 0;
+  const isActiveTicketDone = completedCodes.has(activeTicket.code);
 
   const filteredTickets =
     difficultyFilter === "ALL"
@@ -199,6 +210,11 @@ export function OfficeModeClient({
         setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.failSpeech);
         router.refresh();
       }
+    } catch {
+      setMissionState("failed");
+      setCustomNpcSpeech(
+        "Falha de conexão com o servidor de deploy. Tente novamente em instantes."
+      );
     } finally {
       setDeploying(false);
     }
@@ -228,7 +244,9 @@ export function OfficeModeClient({
           <p className="mt-1.5 text-lg font-bold text-ink">{career.role}</p>
           <p className="mt-0.5 text-xs text-ink-muted">
             {career.nextRole
-              ? `Faltam ${career.neededForNext} chamados para ${career.nextRole}`
+              ? career.neededForNext === 1
+                ? `Falta 1 chamado para ${career.nextRole}`
+                : `Faltam ${career.neededForNext} chamados para ${career.nextRole}`
               : "Topo da carreira alcançado!"}
           </p>
         </div>
@@ -528,7 +546,11 @@ export function OfficeModeClient({
                     ) : (
                       <Rocket className="h-3.5 w-3.5" />
                     )}
-                    <span>Fazer Deploy (+{activeTicket.xpReward} XP)</span>
+                    <span>
+                      {isActiveTicketDone
+                        ? "Reenviar Deploy (Revisão)"
+                        : `Fazer Deploy (+${activeTicket.xpReward} XP)`}
+                    </span>
                   </button>
                 </div>
               )}
@@ -625,6 +647,7 @@ export function OfficeModeClient({
               </span>
             </div>
             <TicketLivePreview
+              key={activeTicket.code}
               ticketCode={activeTicket.code}
               functionName={activeTicket.functionName}
               code={currentCode}

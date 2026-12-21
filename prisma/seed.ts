@@ -493,11 +493,7 @@ async function main() {
   // 1. Usuários iniciais (idempotente)
   const mainUser = await prisma.user.upsert({
     where: { email: "dev@plataforma.com" },
-    update: {
-      weeklyXp: 165,
-      title: "Code Explorer",
-      bio: "Construindo apps modernos com TypeScript, Next.js e IA.",
-    },
+    update: {},
     create: {
       email: "dev@plataforma.com",
       username: "devlearner",
@@ -507,7 +503,7 @@ async function main() {
       avatarColor: "emerald",
       avatarIcon: "code",
       role: Role.USER,
-      xp: 120,
+      xp: 220,
       weeklyXp: 165,
       streak: 3,
       lives: 5,
@@ -518,12 +514,7 @@ async function main() {
 
   const anaUser = await prisma.user.upsert({
     where: { email: "ana@devlearn.com" },
-    update: {
-      weeklyXp: 240,
-      title: "Frontend Ninja",
-      avatarColor: "sky",
-      avatarIcon: "sparkles",
-    },
+    update: {},
     create: {
       email: "ana@devlearn.com",
       username: "anacodes",
@@ -543,12 +534,7 @@ async function main() {
 
   const carlosUser = await prisma.user.upsert({
     where: { email: "carlos@devlearn.com" },
-    update: {
-      weeklyXp: 360,
-      title: "Backend Architect",
-      avatarColor: "violet",
-      avatarIcon: "terminal",
-    },
+    update: {},
     create: {
       email: "carlos@devlearn.com",
       username: "carlosdev",

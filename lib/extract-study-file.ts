@@ -1,7 +1,8 @@
 import { extractText } from "unpdf";
 import mammoth from "mammoth";
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+// Limite de 4 MB para ficar abaixo do teto de 4.5 MB de payload serverless na Vercel
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 export const MAX_EXTRACTED_CHARS = 15000;
 
 const TEXT_EXTENSIONS = new Set([
@@ -40,6 +41,20 @@ function cleanExtractedText(raw: string): string {
     .trim();
 }
 
+function hasPdfMagicBytes(buf: Buffer): boolean {
+  return buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
+function hasZipMagicBytes(buf: Buffer): boolean {
+  return (
+    buf.length >= 4 &&
+    buf[0] === 0x50 &&
+    buf[1] === 0x4b &&
+    (buf[2] === 0x03 || buf[2] === 0x05 || buf[2] === 0x07) &&
+    (buf[3] === 0x04 || buf[3] === 0x06 || buf[3] === 0x08)
+  );
+}
+
 export interface ExtractedStudyFile {
   text: string;
   fileName: string;
@@ -54,7 +69,7 @@ export async function extractStudyFile(file: File): Promise<ExtractedStudyFile> 
     throw new Error("O arquivo enviado está vazio.");
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("O arquivo excede o limite máximo de 5 MB.");
+    throw new Error("O arquivo excede o limite máximo de 4 MB.");
   }
 
   const ext = getExtension(file.name);
@@ -66,6 +81,9 @@ export async function extractStudyFile(file: File): Promise<ExtractedStudyFile> 
   let pages: number | undefined;
 
   if (ext === ".pdf" || file.type === "application/pdf") {
+    if (!hasPdfMagicBytes(buffer)) {
+      throw new Error("Arquivo inválido: o conteúdo não corresponde a um PDF válido.");
+    }
     fileType = "pdf";
     const result = await extractText(new Uint8Array(arrayBuffer), { mergePages: true });
     rawText = Array.isArray(result.text) ? result.text.join("\n\n") : String(result.text ?? "");
@@ -80,6 +98,9 @@ export async function extractStudyFile(file: File): Promise<ExtractedStudyFile> 
     ext === ".docx" ||
     file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ) {
+    if (!hasZipMagicBytes(buffer)) {
+      throw new Error("Arquivo inválido: o conteúdo não corresponde a um DOCX válido.");
+    }
     fileType = "docx";
     const result = await mammoth.extractRawText({ buffer });
     rawText = result.value ?? "";

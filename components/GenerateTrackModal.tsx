@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -39,16 +39,40 @@ export function GenerateTrackModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successTitle, setSuccessTitle] = useState<string | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setOpen(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !loading && !extracting) {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, loading, extracting]);
 
   async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    // Reseta o input para permitir reenviar o mesmo arquivo após erro
+    e.target.value = "";
     if (!file) return;
 
     setError(null);
     setFileMeta(null);
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("O arquivo excede o limite de 5 MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("O arquivo excede o limite de 4 MB.");
       return;
     }
 
@@ -147,9 +171,11 @@ export function GenerateTrackModal() {
       setFileMeta(null);
       router.refresh();
 
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
         setOpen(false);
         setSuccessTitle(null);
+        closeTimerRef.current = null;
       }, 1200);
     } catch {
       setError("Falha de conexão ao contatar o servidor.");
@@ -163,6 +189,10 @@ export function GenerateTrackModal() {
       <button
         type="button"
         onClick={() => {
+          if (closeTimerRef.current) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+          }
           setError(null);
           setSuccessTitle(null);
           setOpen(true);
@@ -179,6 +209,11 @@ export function GenerateTrackModal() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ai-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !loading && !extracting) {
+              setOpen(false);
+            }
+          }}
         >
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
@@ -259,7 +294,7 @@ export function GenerateTrackModal() {
                         <span className="font-mono text-[10px] text-ink-subtle">
                           {fileMeta
                             ? fileMeta
-                            : "Formatos: .pdf, .docx, .md, .txt, .py, .js, .ts, .sql (máx. 5 MB)"}
+                            : "Formatos: .pdf, .docx, .md, .txt, .py, .js, .ts, .sql (máx. 4 MB)"}
                         </span>
                       </>
                     )}

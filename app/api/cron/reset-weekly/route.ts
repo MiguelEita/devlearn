@@ -1,12 +1,14 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { safeEqualStrings } from "@/lib/auth";
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
+  await connection();
+  const authHeader = request.headers.get("authorization") ?? "";
   const cronSecret = process.env.CRON_SECRET?.trim();
 
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !safeEqualStrings(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 

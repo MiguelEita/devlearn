@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
 import { getTicketByCode } from "@/lib/office-tickets";
 import { runTicketTestsOnServer } from "@/lib/server-ticket-runner";
+import { calculateUserStreak } from "@/lib/streak";
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +30,10 @@ export async function POST(request: Request) {
 
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Você precisa estar autenticado para fazer deploy." },
+        { status: 401 }
+      );
     }
 
     if (user.lives <= 0) {
@@ -56,42 +60,40 @@ export async function POST(request: Request) {
     const evaluation = runTicketTestsOnServer(ticket.code, code);
 
     if (evaluation.allPassed) {
+      const now = new Date();
       const result = await prisma.$transaction(async (tx) => {
-        const existing = await tx.ticketCompletion.findUnique({
-          where: {
-            userId_ticketCode: {
+        // Inserção atômica: evita XP duplicado ou erro P2002 em cliques concorrentes
+        const inserted = await tx.ticketCompletion.createMany({
+          data: [
+            {
               userId: user.id,
               ticketCode: ticket.code,
+              xpEarned: ticket.xpReward,
+              completedAt: now,
             },
-          },
+          ],
+          skipDuplicates: true,
         });
 
-        const alreadyCompleted = Boolean(existing);
-        let xpEarned = 0;
+        const newlyCompleted = inserted.count === 1;
+        const alreadyCompleted = !newlyCompleted;
+        const xpEarned = newlyCompleted ? ticket.xpReward : 0;
 
-        if (!alreadyCompleted) {
-          xpEarned = ticket.xpReward;
-          await tx.ticketCompletion.create({
+        if (newlyCompleted) {
+          const nextStreak = await calculateUserStreak(tx, user.id, [], now);
+          const updatedUser = await tx.user.update({
+            where: { id: user.id },
             data: {
-              userId: user.id,
-              ticketCode: ticket.code,
-              xpEarned,
+              xp: { increment: xpEarned },
+              weeklyXp: { increment: xpEarned },
+              streak: nextStreak,
             },
           });
+          return { updatedUser, xpEarned, alreadyCompleted };
         }
 
-        const updatedUser = !alreadyCompleted
-          ? await tx.user.update({
-              where: { id: user.id },
-              data: {
-                xp: { increment: xpEarned },
-                weeklyXp: { increment: xpEarned },
-                streak: user.streak === 0 ? 1 : user.streak,
-              },
-            })
-          : user;
-
-        return { updatedUser, xpEarned, alreadyCompleted };
+        const freshUser = (await tx.user.findUnique({ where: { id: user.id } })) ?? user;
+        return { updatedUser: freshUser, xpEarned: 0, alreadyCompleted };
       });
 
       revalidatePath("/");
@@ -115,17 +117,20 @@ export async function POST(request: Request) {
       });
     }
 
-    // Subiu código quebrado em produção -> desconta 1 vida
-    const nextLives = Math.max(0, user.lives - 1);
+    // Subiu código quebrado em produção -> desconta 1 vida atomicamente
     const shouldResetTimer = user.lives === user.maxLives;
-
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        lives: { gt: 0 },
+      },
       data: {
-        lives: nextLives,
+        lives: { decrement: 1 },
         ...(shouldResetTimer ? { lastLifeRest: new Date() } : {}),
       },
     });
+
+    const updatedUser = (await prisma.user.findUnique({ where: { id: user.id } })) ?? user;
 
     revalidatePath("/");
     revalidatePath("/office");

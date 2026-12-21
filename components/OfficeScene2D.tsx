@@ -74,7 +74,7 @@ export function OfficeScene2D({
 }: OfficeScene2DProps) {
   const [phase, setPhase] = useState<"walking" | "arrived">("walking");
   const [stepFrame, setStepFrame] = useState<0 | 1>(0);
-  const [npcXPercent, setNpcXPercent] = useState(6);
+  const [walkStarted, setWalkStarted] = useState(false);
 
   const activeSpeech =
     customSpeech ||
@@ -84,10 +84,12 @@ export function OfficeScene2D({
         ? ticket.npc.failSpeech
         : ticket.npc.speech);
 
-  // Caminhada do NPC da porta até a mesa do player ao montar o componente
+  // Caminhada do NPC da porta até a mesa do player (protegida contra re-execução do <Activity> quando já chegou)
   useEffect(() => {
+    if (phase === "arrived") return;
+
     const startTimer = setTimeout(() => {
-      setNpcXPercent(52);
+      setWalkStarted(true);
     }, 60);
 
     const stepInterval = setInterval(() => {
@@ -105,7 +107,7 @@ export function OfficeScene2D({
       clearTimeout(arriveTimer);
       clearInterval(stepInterval);
     };
-  }, []);
+  }, [phase]);
 
   const diff = DIFFICULTY_LABELS[ticket.difficulty];
 
@@ -220,8 +222,9 @@ export function OfficeScene2D({
 
         {/* Personagem 2D Pixelizado do Chefe/Cliente andando até a Mesa */}
         <div
-          className="absolute bottom-6 z-20 flex flex-col items-center transition-[left] duration-[1500ms] ease-linear"
-          style={{ left: `${npcXPercent}%` }}
+          className={`absolute bottom-6 z-20 flex flex-col items-center transition-[left] duration-[1500ms] ease-linear ${
+            walkStarted ? "left-[28%] sm:left-[50%] md:left-[52%]" : "left-[6%]"
+          }`}
         >
           {/* Emote pixelizado acima da cabeça quando chega */}
           {phase === "arrived" && (
@@ -247,9 +250,9 @@ export function OfficeScene2D({
           </span>
         </div>
 
-        {/* Balão de Fala Retro RPG (aparece assim que o NPC chega na mesa!) */}
+        {/* Balão de Fala Retro RPG (em desktop flutua no palco; em mobile aparece abaixo sem cobrir sprites) */}
         {phase === "arrived" && (
-          <div className="animate-bubble-pop absolute left-3 top-3 z-30 w-[min(92%,460px)] rounded-xl border-2 border-line-active bg-[#171615]/95 p-4 shadow-2xl sm:left-6 sm:top-4">
+          <div className="animate-bubble-pop hidden sm:block sm:absolute sm:left-6 sm:top-4 sm:z-30 sm:w-[min(92%,460px)] rounded-xl border-2 border-line-active bg-[#171615]/95 p-4 shadow-2xl">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-ink">
@@ -297,6 +300,50 @@ export function OfficeScene2D({
           </div>
         )}
       </div>
+
+      {/* Versão mobile do balão de fala (fora do palco para nunca sobrepor os personagens) */}
+      {phase === "arrived" && (
+        <div className="animate-bubble-pop border-t border-line bg-[#171615] p-4 sm:hidden">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-xs font-bold text-ink">{ticket.npc.name}</span>
+              <span className="font-mono text-[10px] text-ink-subtle">• {ticket.npc.role}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${diff.style}`}>
+                {ticket.priority} • {diff.label}
+              </span>
+              <span className="inline-flex items-center gap-0.5 rounded border border-ochre/35 bg-ochre/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-ochre">
+                <Zap className="h-2.5 w-2.5" />+{ticket.xpReward} XP
+              </span>
+            </div>
+          </div>
+
+          <TypewriterSpeech key={`mobile-${activeSpeech}`} text={activeSpeech} />
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-subtle">
+              <Terminal className="h-3 w-3 text-ember" />
+              #{ticket.code} — {ticket.title}
+            </span>
+            {missionState === "success" ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-sage">
+                <Check className="h-3.5 w-3.5" />
+                Em produção!
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onAcceptMission}
+                className="inline-flex items-center gap-1.5 rounded-md bg-ember px-3 py-1.5 font-mono text-[11px] font-bold text-[#100F0E] transition hover:bg-ember-hover"
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                <span>Abrir Código</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

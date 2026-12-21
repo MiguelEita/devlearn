@@ -5,21 +5,22 @@ import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST(request: Request) {
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => null)) as {
       friendId?: unknown;
       username?: unknown;
     } | null;
-
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
-      return NextResponse.json({ error: "Usuário atual não encontrado." }, { status: 404 });
-    }
 
     let targetUser = null;
 
     if (typeof body?.friendId === "string" && body.friendId.trim()) {
       targetUser = await prisma.user.findUnique({
         where: { id: body.friendId.trim() },
+        select: { id: true, name: true, username: true },
       });
     } else if (typeof body?.username === "string" && body.username.trim()) {
       const cleaned = body.username.trim().replace(/^@+/, "").toLowerCase();
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
             mode: "insensitive",
           },
         },
+        select: { id: true, name: true, username: true },
       });
     } else {
       return NextResponse.json(
@@ -59,6 +61,7 @@ export async function POST(request: Request) {
           friendId: targetUser.id,
         },
       },
+      select: { id: true },
     });
 
     if (existing) {
@@ -99,6 +102,7 @@ export async function POST(request: Request) {
 
     revalidatePath("/leaderboard");
     revalidatePath("/profile");
+    revalidatePath("/community");
 
     return NextResponse.json(
       {
@@ -119,6 +123,11 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => null)) as {
       friendId?: unknown;
     } | null;
@@ -126,11 +135,6 @@ export async function DELETE(request: Request) {
     const friendId = typeof body?.friendId === "string" ? body.friendId.trim() : "";
     if (!friendId) {
       return NextResponse.json({ error: "Informe o friendId." }, { status: 400 });
-    }
-
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
-      return NextResponse.json({ error: "Usuário atual não encontrado." }, { status: 404 });
     }
 
     await prisma.friendship.deleteMany({
@@ -144,6 +148,7 @@ export async function DELETE(request: Request) {
 
     revalidatePath("/leaderboard");
     revalidatePath("/profile");
+    revalidatePath("/community");
 
     return NextResponse.json({ removed: true });
   } catch (error) {

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
-import { attachSessionCookie } from "@/lib/auth";
+import { attachSessionCookie, PUBLIC_USER_SELECT } from "@/lib/auth";
 import { AVATAR_COLORS, AVATAR_ICONS } from "@/lib/avatar-presets";
 
 const VALID_COLORS = new Set(AVATAR_COLORS.map((c) => c.id));
@@ -20,8 +21,20 @@ function validateAvatarUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (!/^https?:\/\//i.test(trimmed)) return null;
-  return trimmed.slice(0, 500);
+  try {
+    const parsed = new URL(trimmed);
+    const allowedProtocols =
+      process.env.NODE_ENV === "production" ? ["https:"] : ["https:", "http:"];
+    if (!allowedProtocols.includes(parsed.protocol)) {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
 }
 
 // Editar / customizar o perfil ativo
@@ -34,7 +47,7 @@ export async function PATCH(request: Request) {
 
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
     const name =
@@ -95,6 +108,7 @@ export async function PATCH(request: Request) {
         avatarIcon,
         avatarUrl,
       },
+      select: PUBLIC_USER_SELECT,
     });
 
     revalidatePath("/");
@@ -104,13 +118,26 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ user: updated });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "Este @username já está em uso." },
+        { status: 409 }
+      );
+    }
     console.error("Erro em PATCH /api/profile:", error);
     return NextResponse.json({ error: "Erro ao salvar perfil." }, { status: 500 });
   }
 }
 
-// Criar um novo perfil e ativá-lo via cookie
+// Criar um novo perfil de testes (somente fora de produção)
 export async function POST(request: Request) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "Criação rápida de perfil de teste desabilitada em produção. Use /login." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) {
@@ -130,7 +157,7 @@ export async function POST(request: Request) {
     const avatarColor =
       typeof body.avatarColor === "string" && VALID_COLORS.has(body.avatarColor)
         ? body.avatarColor
-        : "emerald";
+        : "ember";
     const avatarIcon =
       typeof body.avatarIcon === "string" && VALID_ICONS.has(body.avatarIcon)
         ? body.avatarIcon
@@ -157,6 +184,7 @@ export async function POST(request: Request) {
       where: {
         OR: [{ username }, { email }],
       },
+      select: { id: true },
     });
 
     if (existing) {
@@ -182,6 +210,7 @@ export async function POST(request: Request) {
         lives: 5,
         maxLives: 5,
       },
+      select: PUBLIC_USER_SELECT,
     });
 
     revalidatePath("/");
@@ -194,6 +223,12 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "Já existe um perfil com este @username ou e-mail." },
+        { status: 409 }
+      );
+    }
     console.error("Erro em POST /api/profile:", error);
     return NextResponse.json({ error: "Erro ao criar novo perfil." }, { status: 500 });
   }

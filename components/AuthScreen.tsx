@@ -26,11 +26,11 @@ interface AuthScreenProps {
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   google_not_configured:
-    "Login com Google pronto no backend! Para ativar agora, adicione GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no arquivo .env (URI de callback: http://localhost:3000/api/auth/google/callback) e reinicie o servidor.",
+    "Login com Google indisponível no momento. Entre com seu e-mail e senha abaixo.",
   google_cancelled: "Login com Google cancelado.",
   google_invalid_state: "Sessão de autenticação Google expirada. Tente novamente.",
-  google_token_failed: "Não foi possível validar o token com o Google. Verifique suas credenciais OAuth.",
-  google_profile_failed: "Não foi possível obter os dados do perfil Google.",
+  google_token_failed: "Não foi possível validar o token com o Google. Tente novamente.",
+  google_profile_failed: "Não foi possível verificar os dados da sua conta Google.",
   google_unexpected: "Erro inesperado ao autenticar com o Google. Tente novamente.",
 };
 
@@ -82,6 +82,22 @@ export function AuthScreen({
   const [error, setError] = useState<string | null>(
     authError ? AUTH_ERROR_MESSAGES[authError] ?? "Não foi possível completar o login." : null
   );
+
+  // Sincroniza modo/erro quando o usuário clica nos links "Entrar" / "Criar Conta" da Navbar
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (prevInitialMode !== initialMode) {
+    setPrevInitialMode(initialMode);
+    setMode(initialMode);
+    setError(null);
+  }
+
+  const [prevAuthError, setPrevAuthError] = useState(authError);
+  if (prevAuthError !== authError) {
+    setPrevAuthError(authError);
+    setError(
+      authError ? AUTH_ERROR_MESSAGES[authError] ?? "Não foi possível completar o login." : null
+    );
+  }
 
   async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -277,28 +293,26 @@ export function AuthScreen({
             </button>
           </div>
 
-          {/* Botão Google OAuth 2.0 */}
-          <a
-            href="/api/auth/google"
-            className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line-active bg-elevated px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-ink/40 hover:bg-hover"
-          >
-            <GoogleIcon />
-            <span>Continuar com Google</span>
-          </a>
-          {!googleConfigured && (
-            <p className="mt-1.5 text-center font-mono text-[10px] text-ink-subtle">
-              Requer GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no .env
-            </p>
-          )}
+          {/* Botão Google OAuth 2.0 (exibido somente quando configurado) */}
+          {googleConfigured && (
+            <>
+              <a
+                href="/api/auth/google"
+                className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line-active bg-elevated px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-ink/40 hover:bg-hover"
+              >
+                <GoogleIcon />
+                <span>Continuar com Google</span>
+              </a>
 
-          {/* Separador */}
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-line" />
-            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
-              ou com e-mail e senha
-            </span>
-            <div className="h-px flex-1 bg-line" />
-          </div>
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-line" />
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                  ou com e-mail e senha
+                </span>
+                <div className="h-px flex-1 bg-line" />
+              </div>
+            </>
+          )}
 
           {mode === "login" ? (
             <form onSubmit={handleLogin} className="space-y-3.5">

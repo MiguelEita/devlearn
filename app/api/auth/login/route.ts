@@ -22,20 +22,19 @@ export async function POST(request: Request) {
         );
       }
 
-      let demoUser = await prisma.user.findUnique({
+      const demoUser = await prisma.user.findUnique({
         where: { email: DEFAULT_USER_EMAIL },
       });
       if (!demoUser) {
-        demoUser = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
-      }
-      if (!demoUser) {
         return NextResponse.json(
-          { error: "Conta demo não encontrada. Execute `npm run db:seed` primeiro." },
+          { error: "Conta demo não encontrada. Execute npm run db:seed primeiro." },
           { status: 404 }
         );
       }
 
       revalidatePath("/");
+      revalidatePath("/leaderboard");
+      revalidatePath("/profile");
       const response = NextResponse.json({
         user: {
           id: demoUser.id,
@@ -51,7 +50,7 @@ export async function POST(request: Request) {
     const identifier = typeof body?.identifier === "string" ? body.identifier.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
 
-    if (!identifier || !password) {
+    if (!identifier || !password || password.length > 128) {
       return NextResponse.json(
         { error: "Informe seu e-mail (ou @username) e sua senha." },
         { status: 400 }
@@ -70,7 +69,7 @@ export async function POST(request: Request) {
     });
 
     if (!user) {
-      return NextResponse.json({ error: "Credenciais inválidas." }, { status: 401 });
+      return NextResponse.json({ error: "E-mail/usuário ou senha incorretos." }, { status: 401 });
     }
 
     if (!user.passwordHash) {
@@ -78,7 +77,7 @@ export async function POST(request: Request) {
         {
           error: user.googleId
             ? "Esta conta foi criada com o Google. Clique em 'Continuar com Google' para entrar."
-            : "Esta conta de demonstração não tem senha definida. Use 'Explorar Conta Demo' ou crie sua conta.",
+            : "E-mail/usuário ou senha incorretos.",
         },
         { status: 401 }
       );
@@ -89,6 +88,8 @@ export async function POST(request: Request) {
     }
 
     revalidatePath("/");
+    revalidatePath("/leaderboard");
+    revalidatePath("/profile");
     const response = NextResponse.json({
       user: {
         id: user.id,

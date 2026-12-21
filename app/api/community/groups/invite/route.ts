@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST(request: Request) {
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: "Faça login para convidar pessoas para um grupo." },
+        { status: 401 }
+      );
+    }
+
     const body = (await request.json().catch(() => null)) as {
       groupId?: unknown;
       userId?: unknown;
@@ -15,20 +24,44 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Informe o groupId." }, { status: 400 });
     }
 
-    const group = await prisma.group.findUnique({ where: { id: groupId } });
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      select: { id: true },
+    });
     if (!group) {
       return NextResponse.json({ error: "Grupo não encontrado." }, { status: 404 });
     }
 
+    // Apenas membros do grupo podem convidar outros devs
+    const isMember = await prisma.groupMember.findUnique({
+      where: {
+        userId_groupId: {
+          userId: currentUser.id,
+          groupId,
+        },
+      },
+      select: { id: true },
+    });
+    if (!isMember) {
+      return NextResponse.json(
+        { error: "Entre no grupo antes de convidar outros membros." },
+        { status: 403 }
+      );
+    }
+
     let targetUser = null;
     if (typeof body?.userId === "string" && body.userId.trim()) {
-      targetUser = await prisma.user.findUnique({ where: { id: body.userId.trim() } });
+      targetUser = await prisma.user.findUnique({
+        where: { id: body.userId.trim() },
+        select: { id: true, name: true, username: true },
+      });
     } else if (typeof body?.username === "string" && body.username.trim()) {
       const cleaned = body.username.trim().replace(/^@+/, "");
       targetUser = await prisma.user.findFirst({
         where: {
           username: { equals: cleaned, mode: "insensitive" },
         },
+        select: { id: true, name: true, username: true },
       });
     } else {
       return NextResponse.json(
@@ -51,6 +84,7 @@ export async function POST(request: Request) {
           groupId,
         },
       },
+      select: { id: true },
     });
 
     if (existing) {

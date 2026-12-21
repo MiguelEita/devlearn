@@ -1,3 +1,6 @@
+import { OFFICE_TICKETS } from "@/lib/office-tickets";
+import { getBrazilDateKey, getBrazilDateParts } from "@/lib/streak";
+
 export interface AchievementItem {
   id: string;
   title: string;
@@ -10,7 +13,7 @@ export interface AchievementItem {
 }
 
 export interface ActivityDayCell {
-  dateKey: string; // YYYY-MM-DD
+  dateKey: string; // YYYY-MM-DD (America/Sao_Paulo)
   label: string; // e.g., "15 dez"
   count: number;
   level: 0 | 1 | 2 | 3;
@@ -33,11 +36,15 @@ export interface AchievementInput {
   postsCount: number;
 }
 
+const SENIOR_TICKET_CODES = new Set(
+  OFFICE_TICKETS.filter((t) => t.difficulty === "SENIOR").map((t) => t.code)
+);
+
 export function computeUserAchievements(input: AchievementInput): AchievementItem[] {
   const ticketsCount = input.completedTicketCodes.length;
-  const hasSeniorTicket =
-    input.completedTicketCodes.includes("TK-301") ||
-    input.completedTicketCodes.includes("TK-302");
+  const hasSeniorTicket = input.completedTicketCodes.some((code) =>
+    SENIOR_TICKET_CODES.has(code)
+  );
   const logicTarget = Math.max(1, input.logicTotalCount || 8);
   const socialProgress =
     Math.min(2, input.friendsCount) + Math.min(1, input.groupsCount);
@@ -126,13 +133,6 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
   ];
 }
 
-function toUtcDateKey(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 const PT_MONTHS = [
   "jan",
   "fev",
@@ -148,17 +148,20 @@ const PT_MONTHS = [
   "dez",
 ];
 
-export function buildActivityCalendar(timestamps: Date[], totalDays = 84): ActivityCalendarData {
+export function buildActivityCalendar(
+  timestamps: Date[],
+  totalDays = 84
+): ActivityCalendarData {
   const countsByDay = new Map<string, number>();
 
   for (const ts of timestamps) {
-    const key = toUtcDateKey(ts);
+    const key = getBrazilDateKey(ts);
     countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
   }
 
-  const today = new Date();
-  const endUtc = new Date(
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  const todayParts = getBrazilDateParts(new Date());
+  const endDateUtc = new Date(
+    Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day)
   );
 
   const days: ActivityDayCell[] = [];
@@ -166,8 +169,12 @@ export function buildActivityCalendar(timestamps: Date[], totalDays = 84): Activ
   let activeDays = 0;
 
   for (let offset = totalDays - 1; offset >= 0; offset--) {
-    const cellDate = new Date(endUtc.getTime() - offset * 24 * 60 * 60 * 1000);
-    const key = toUtcDateKey(cellDate);
+    const cellDate = new Date(endDateUtc.getTime() - offset * 24 * 60 * 60 * 1000);
+    const y = cellDate.getUTCFullYear();
+    const m = cellDate.getUTCMonth() + 1;
+    const d = cellDate.getUTCDate();
+    const key = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
     const count = countsByDay.get(key) ?? 0;
     const level: 0 | 1 | 2 | 3 =
       count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : 3;
@@ -177,9 +184,7 @@ export function buildActivityCalendar(timestamps: Date[], totalDays = 84): Activ
       activeDays += 1;
     }
 
-    const label = `${String(cellDate.getUTCDate()).padStart(2, "0")} ${
-      PT_MONTHS[cellDate.getUTCMonth()] ?? ""
-    }`;
+    const label = `${String(d).padStart(2, "0")} ${PT_MONTHS[m - 1] ?? ""}`;
 
     days.push({
       dateKey: key,

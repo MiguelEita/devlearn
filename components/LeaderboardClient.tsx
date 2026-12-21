@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUp,
@@ -59,6 +58,12 @@ export function LeaderboardClient({
     type: "success" | "error";
     message: string;
   } | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setFeedback(null);
+    };
+  }, []);
 
   const currentUser = players.find((p) => p.id === currentUserId) ?? players[0];
   const league = getWeeklyLeague(currentUser?.weeklyXp ?? 0);
@@ -145,6 +150,8 @@ export function LeaderboardClient({
           : `@${player.username} adicionado aos seus amigos!`,
       });
       router.refresh();
+    } catch {
+      setFeedback({ type: "error", message: "Erro de conexão ao atualizar amizade." });
     } finally {
       setBusyFriendId(null);
     }
@@ -307,7 +314,9 @@ export function LeaderboardClient({
                   <span>
                     Você lidera entre seus amigos esta semana!
                     {rivalBehind
-                      ? ` (${currentUser.weeklyXp - rivalBehind.weeklyXp} XP à frente de @${rivalBehind.username})`
+                      ? currentUser.weeklyXp - rivalBehind.weeklyXp === 0
+                        ? ` (empatado com @${rivalBehind.username})`
+                        : ` (${currentUser.weeklyXp - rivalBehind.weeklyXp} XP à frente de @${rivalBehind.username})`
                       : ""}
                   </span>
                 </div>
@@ -317,7 +326,11 @@ export function LeaderboardClient({
 
           {/* Pódio Top 3 */}
           {!fq && topThree.length >= 2 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div
+              className={`grid grid-cols-1 gap-3 ${
+                topThree.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+              }`}
+            >
               {topThree.map((player, idx) => {
                 const rankBorder =
                   idx === 0
@@ -375,7 +388,12 @@ export function LeaderboardClient({
             </div>
 
             <div className="divide-y divide-line">
-              {displayedPlayers.map((player) => {
+              {displayedPlayers.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-ink-muted">
+                  Nenhum competidor encontrado para &ldquo;{filterSearch.trim()}&rdquo;.
+                </div>
+              ) : (
+              displayedPlayers.map((player) => {
                 const rank = baseDisplayed.findIndex((p) => p.id === player.id) + 1;
                 const isBusy = busyFriendId === player.id;
 
@@ -472,7 +490,8 @@ export function LeaderboardClient({
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
           </div>
         </div>
@@ -538,11 +557,7 @@ export function LeaderboardClient({
 
             {nonFriendSuggestions.length === 0 ? (
               <p className="text-xs text-ink-muted">
-                Você já segue todos os devs da plataforma!{" "}
-                <Link href="/profile" className="text-ember underline">
-                  Criar novo perfil
-                </Link>
-                .
+                Você já adicionou todos os devs da plataforma!
               </p>
             ) : (
               <div className="space-y-2">
@@ -582,7 +597,7 @@ export function LeaderboardClient({
                         ) : (
                           <>
                             <UserPlus className="h-3 w-3" />
-                            <span>Seguir</span>
+                            <span>Adicionar</span>
                           </>
                         )}
                       </button>

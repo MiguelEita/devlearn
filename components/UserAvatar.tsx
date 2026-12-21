@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import {
   Code2,
   Cpu,
@@ -61,13 +64,19 @@ export function UserAvatar({
   const preset = getAvatarColorPreset(avatarColor);
   const dims = SIZE_CLASSES[size];
   const altLabel = name || username || "Dev";
+  const trimmedUrl = avatarUrl?.trim() ?? "";
 
-  if (avatarUrl && /^https?:\/\//i.test(avatarUrl.trim())) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const canShowImage =
+    Boolean(trimmedUrl) && /^https?:\/\//i.test(trimmedUrl) && failedUrl !== trimmedUrl;
+
+  if (canShowImage) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={avatarUrl.trim()}
+        src={trimmedUrl}
         alt={altLabel}
+        onError={() => setFailedUrl(trimmedUrl)}
         className={`${dims.box} shrink-0 object-cover ring-1 ${preset.ring} ${className}`}
       />
     );

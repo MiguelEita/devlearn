@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { attachSessionCookie, hashPassword } from "@/lib/auth";
 import { AVATAR_COLORS, AVATAR_ICONS } from "@/lib/avatar-presets";
@@ -52,9 +53,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (password.length < 6) {
+    if (password.length < 6 || password.length > 128) {
       return NextResponse.json(
-        { error: "A senha precisa ter pelo menos 6 caracteres." },
+        { error: "A senha precisa ter entre 6 e 128 caracteres." },
         { status: 400 }
       );
     }
@@ -68,7 +69,9 @@ export async function POST(request: Request) {
 
     if (existing) {
       const conflictField =
-        existing.email === email ? "Este e-mail já está cadastrado." : `O username @${username} já está em uso.`;
+        existing.email === email
+          ? "Este e-mail já está cadastrado."
+          : `O username @${username} já está em uso.`;
       return NextResponse.json({ error: conflictField }, { status: 409 });
     }
 
@@ -83,7 +86,7 @@ export async function POST(request: Request) {
         title: "Code Explorer",
         xp: 0,
         weeklyXp: 0,
-        streak: 1,
+        streak: 0,
         lives: 5,
         maxLives: 5,
       },
@@ -103,6 +106,12 @@ export async function POST(request: Request) {
     attachSessionCookie(response, user.id);
     return response;
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "Este e-mail ou @username já está em uso." },
+        { status: 409 }
+      );
+    }
     console.error("Erro em POST /api/auth/register:", error);
     return NextResponse.json({ error: "Erro ao criar conta." }, { status: 500 });
   }

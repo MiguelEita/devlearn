@@ -45,7 +45,7 @@ async function NavbarRightSection() {
 
         <div
           title="Experiência acumulada"
-          className="flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1.5 font-mono text-xs font-semibold text-ink"
+          className="hidden items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1.5 font-mono text-xs font-semibold text-ink sm:flex"
         >
           <Zap className="h-3.5 w-3.5 text-sage" />
           <span>{user.xp}</span>
@@ -101,17 +101,17 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <Link href="/" className="group flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <Link href="/" className="group flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ember text-[#100F0E] transition group-hover:bg-ember-hover">
               <Terminal className="h-4 w-4 stroke-[2.5]" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-ink sm:text-base">
+            <span className="hidden text-sm font-bold tracking-tight text-ink sm:inline sm:text-base">
               DevLearn
             </span>
           </Link>
 
-          <Suspense fallback={null}>
+          <Suspense fallback={<div className="h-8 w-28 sm:w-44" aria-hidden="true" />}>
             <AuthenticatedNavLinks />
           </Suspense>
         </div>

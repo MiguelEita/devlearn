@@ -1,13 +1,15 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { calculateUserStreak } from "@/lib/streak";
 import type { User } from "@prisma/client";
 
 export const DEFAULT_USER_EMAIL = "dev@plataforma.com";
 export const LIFE_REGEN_MINUTES = 30;
 const LIFE_REGEN_MS = LIFE_REGEN_MINUTES * 60 * 1000;
 
-export async function getCurrentUser(): Promise<User | null> {
+async function loadCurrentUser(): Promise<User | null> {
   let activeUserId: string | null = null;
 
   try {
@@ -32,6 +34,7 @@ export async function getCurrentUser(): Promise<User | null> {
     return null;
   }
 
+  // Regeneração atômica de vidas (protegida contra race condition entre requests simultâneos)
   if (user.lives < user.maxLives) {
     const nowMs = Date.now();
     const lastRestMs = user.lastLifeRest.getTime();
@@ -45,18 +48,53 @@ export async function getCurrentUser(): Promise<User | null> {
           ? new Date(nowMs)
           : new Date(lastRestMs + restoredLives * LIFE_REGEN_MS);
 
-      user = await prisma.user.update({
-        where: { id: user.id },
+      const updated = await prisma.user.updateMany({
+        where: {
+          id: user.id,
+          lives: user.lives,
+          lastLifeRest: user.lastLifeRest,
+        },
         data: {
           lives: nextLives,
           lastLifeRest: nextLastLifeRest,
         },
       });
+
+      if (updated.count > 0) {
+        user = {
+          ...user,
+          lives: nextLives,
+          lastLifeRest: nextLastLifeRest,
+        };
+      } else {
+        const fresh = await prisma.user.findUnique({ where: { id: user.id } });
+        if (fresh) user = fresh;
+      }
     }
+  }
+
+  // Sincronização determinística da ofensiva com base nas datas reais de conclusão (fuso Brasil)
+  const effectiveStreak = await calculateUserStreak(prisma, user.id);
+  if (effectiveStreak !== user.streak) {
+    await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        streak: user.streak,
+      },
+      data: {
+        streak: effectiveStreak,
+      },
+    });
+    user = {
+      ...user,
+      streak: effectiveStreak,
+    };
   }
 
   return user;
 }
+
+export const getCurrentUser = cache(loadCurrentUser);
 
 export function getNextLifeAt(
   user: Pick<User, "lives" | "maxLives" | "lastLifeRest">

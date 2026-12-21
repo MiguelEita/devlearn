@@ -1,20 +1,22 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 
 export async function GET(request: Request) {
+  await connection();
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get("q") ?? "").trim();
+  const q = (searchParams.get("q") ?? "").trim().slice(0, 80);
 
   try {
-
     const currentUser = await getCurrentUser();
-    const friendships = currentUser
-      ? await prisma.friendship.findMany({
-          where: { userId: currentUser.id },
-          select: { friendId: true },
-        })
-      : [];
+    if (!currentUser) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const friendships = await prisma.friendship.findMany({
+      where: { userId: currentUser.id },
+      select: { friendId: true },
+    });
     const friendIds = new Set(friendships.map((f) => f.friendId));
 
     const cleanUserQuery = q.replace(/^@+/, "");
@@ -93,7 +95,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       users: users.map((u) => ({
         ...u,
-        isCurrentUser: currentUser ? u.id === currentUser.id : false,
+        isCurrentUser: u.id === currentUser.id,
         isFriend: friendIds.has(u.id),
       })),
       groups: groups.map((g) => ({

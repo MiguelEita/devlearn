@@ -48,8 +48,9 @@ interface LessonInteractiveProps {
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
-function formatRemaining(targetIso: string | null, nowMs: number): string {
+function formatRemaining(targetIso: string | null, nowMs: number | null): string {
   if (!targetIso) return "30:00";
+  if (nowMs === null) return "--:--";
   const diffSec = Math.max(0, Math.ceil((new Date(targetIso).getTime() - nowMs) / 1000));
   const mins = Math.floor(diffSec / 60);
   const secs = diffSec % 60;
@@ -67,11 +68,11 @@ export function LessonInteractive({
   const [submitting, setSubmitting] = useState(false);
 
   const [lives, setLives] = useState(initialUser.lives);
-  const [maxLives] = useState(initialUser.maxLives);
+  const [maxLives, setMaxLives] = useState(initialUser.maxLives);
   const [xp, setXp] = useState(initialUser.xp);
   const [streak, setStreak] = useState(initialUser.streak);
   const [nextLifeAt, setNextLifeAt] = useState<string | null>(initialUser.nextLifeAt);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   const [completed, setCompleted] = useState(lesson.alreadyCompleted);
   const [feedback, setFeedback] = useState<{
@@ -81,15 +82,42 @@ export function LessonInteractive({
     alreadyCompleted?: boolean;
   } | null>(null);
 
+  // Sincroniza estado local quando o servidor entrega props atualizados (ex: após recuperar vida pela Navbar)
+  const serverSyncKey = `${initialUser.lives}:${initialUser.maxLives}:${initialUser.xp}:${initialUser.streak}:${initialUser.nextLifeAt ?? ""}:${lesson.alreadyCompleted}`;
+  const [prevServerSyncKey, setPrevServerSyncKey] = useState(serverSyncKey);
+  if (prevServerSyncKey !== serverSyncKey) {
+    setPrevServerSyncKey(serverSyncKey);
+    setLives(initialUser.lives);
+    setMaxLives(initialUser.maxLives);
+    setXp(initialUser.xp);
+    setStreak(initialUser.streak);
+    setNextLifeAt(initialUser.nextLifeAt);
+    setCompleted(lesson.alreadyCompleted);
+  }
+
   const isBlocked = lives <= 0;
 
   useEffect(() => {
     if (!isBlocked || !nextLifeAt) return;
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isBlocked, nextLifeAt]);
+    let refreshed = false;
+    const targetMs = new Date(nextLifeAt).getTime();
+
+    const tick = () => {
+      const now = Date.now();
+      setNowMs(now);
+      if (!refreshed && now >= targetMs) {
+        refreshed = true;
+        router.refresh();
+      }
+    };
+
+    const initTimer = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [isBlocked, nextLifeAt, router]);
 
   async function handleSubmitAnswer() {
     if (selectedIndex === null || submitting || isBlocked) return;
@@ -415,7 +443,7 @@ export function LessonInteractive({
                     <p className="text-sm leading-relaxed text-ink-muted">{feedback.message}</p>
                     {feedback.type === "success" && (
                       <p className="pt-1 font-mono text-xs text-sage">
-                        Total: {xp} XP • Ofensiva: {streak} dias
+                        Total: {xp} XP • Ofensiva: {streak} {streak === 1 ? "dia" : "dias"}
                       </p>
                     )}
                   </div>

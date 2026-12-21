@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -94,6 +94,7 @@ const LANGUAGES = [
 function formatDatePtBr(iso: string): string {
   try {
     return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -151,6 +152,39 @@ export function CommunityFeedClient({
   // Estado local de amizades para feedback imediato
   const [friendIds, setFriendIds] = useState<Set<string>>(() => new Set(initialFriendIds));
   const [friendBusyId, setFriendBusyId] = useState<string | null>(null);
+
+  // Sincroniza ?group=<id> da busca global e lista de amigos vinda do servidor
+  const [prevOpenGroupId, setPrevOpenGroupId] = useState<string | null>(initialOpenGroupId);
+  if (prevOpenGroupId !== initialOpenGroupId) {
+    setPrevOpenGroupId(initialOpenGroupId);
+    if (initialOpenGroupId) {
+      setActiveGroupId(initialOpenGroupId);
+    }
+  }
+
+  const friendIdsPropKey = [...initialFriendIds].sort().join(",");
+  const [prevFriendIdsKey, setPrevFriendIdsKey] = useState(friendIdsPropKey);
+  if (prevFriendIdsKey !== friendIdsPropKey) {
+    setPrevFriendIdsKey(friendIdsPropKey);
+    setFriendIds(new Set(initialFriendIds));
+  }
+
+  // Fecha modais caso a rota seja ocultada pelo <Activity> do Next.js 16
+  useLayoutEffect(() => {
+    return () => {
+      setCreateGroupOpen(false);
+      setActiveGroupId(null);
+      setInviteFeedback(null);
+    };
+  }, []);
+
+  function closeGroupModal() {
+    setActiveGroupId(null);
+    setInviteFeedback(null);
+    if (initialOpenGroupId) {
+      router.replace("/community", { scroll: false });
+    }
+  }
 
   const activeGroup = activeGroupId
     ? groups.find((g) => g.id === activeGroupId) ?? null
@@ -936,7 +970,8 @@ export function CommunityFeedClient({
               </div>
               <button
                 type="button"
-                onClick={() => setActiveGroupId(null)}
+                onClick={closeGroupModal}
+                aria-label="Fechar grupo"
                 className="rounded-lg p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
               >
                 <X className="h-4 w-4" />
@@ -1003,7 +1038,7 @@ export function CommunityFeedClient({
                             ) : (
                               <>
                                 <UserPlus className="h-3 w-3" />
-                                <span>Amigo</span>
+                                <span>Adicionar</span>
                               </>
                             )}
                           </button>

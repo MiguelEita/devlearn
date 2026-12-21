@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => null)) as {
       groupId?: unknown;
     } | null;
@@ -14,9 +19,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Informe o groupId." }, { status: 400 });
     }
 
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      select: { id: true },
+    });
+    if (!group) {
+      return NextResponse.json({ error: "Grupo não encontrado." }, { status: 404 });
     }
 
     const existing = await prisma.groupMember.findUnique({
@@ -33,6 +41,7 @@ export async function POST(request: Request) {
         where: { id: existing.id },
       });
       revalidatePath("/community");
+      revalidatePath("/profile");
       return NextResponse.json({ joined: false });
     }
 
@@ -44,6 +53,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/community");
+    revalidatePath("/profile");
     return NextResponse.json({ joined: true });
   } catch (error) {
     console.error("Erro em POST /api/community/groups/toggle:", error);

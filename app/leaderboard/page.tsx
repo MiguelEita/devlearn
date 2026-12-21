@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { getDaysLeftInBrazilWeek } from "@/lib/streak";
 import {
   LeaderboardClient,
   type RankedPlayer,
@@ -54,9 +55,8 @@ async function LeaderboardContent() {
     isCurrentUser: currentUser ? u.id === currentUser.id : false,
   }));
 
-  // Dias restantes até domingo 23:59 (fim da temporada semanal)
-  const dayOfWeek = new Date().getDay(); // 0 = domingo, 1 = segunda ... 6 = sábado
-  const daysLeftInWeek = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
+  // Dias restantes até segunda-feira 00:00 (fuso America/Sao_Paulo)
+  const daysLeftInWeek = getDaysLeftInBrazilWeek();
 
   return (
     <LeaderboardClient

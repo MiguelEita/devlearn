@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -53,6 +53,7 @@ export function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hasFetched, setHasFetched] = useState(false);
   const [results, setResults] = useState<SearchPayload>({
     users: [],
     groups: [],
@@ -61,13 +62,28 @@ export function GlobalSearch() {
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+
+  // Fecha o popover ao navegar/ocultar via <Activity>
+  useLayoutEffect(() => {
+    return () => {
+      setOpen(false);
+    };
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen(true);
-        setTimeout(() => inputRef.current?.focus(), 20);
+        setLoading(true);
+        setTimeout(() => {
+          if (window.innerWidth < 768) {
+            mobileInputRef.current?.focus();
+          } else {
+            inputRef.current?.focus();
+          }
+        }, 20);
       } else if (e.key === "Escape") {
         setOpen(false);
       }
@@ -90,12 +106,12 @@ export function GlobalSearch() {
     if (!open) return;
     let active = true;
     const timer = setTimeout(async () => {
-      setLoading(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
         if (res.ok && active) {
           const data = (await res.json()) as SearchPayload;
           setResults(data);
+          setHasFetched(true);
         }
       } finally {
         if (active) setLoading(false);
@@ -130,6 +146,16 @@ export function GlobalSearch() {
     }
   }
 
+  function openSearch() {
+    setOpen(true);
+    setLoading(true);
+    setTimeout(() => {
+      if (window.innerWidth < 768) {
+        mobileInputRef.current?.focus();
+      }
+    }, 20);
+  }
+
   const hasAnyResult =
     results.users.length > 0 ||
     results.groups.length > 0 ||
@@ -137,26 +163,40 @@ export function GlobalSearch() {
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="relative flex items-center">
+      {/* Botão compacto em mobile (< md) para evitar overflow horizontal na Navbar */}
+      <button
+        type="button"
+        onClick={openSearch}
+        aria-label="Pesquisar pessoas, grupos e trilhas"
+        title="Buscar (Ctrl+K)"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted transition hover:border-line-active hover:text-ink md:hidden"
+      >
+        <Search className="h-3.5 w-3.5" />
+      </button>
+
+      {/* Input inline em desktop (md+) */}
+      <div className="relative hidden items-center md:flex">
         <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-subtle" />
         <input
           ref={inputRef}
           type="text"
           value={query}
-          onFocus={() => setOpen(true)}
+          onFocus={openSearch}
           onChange={(e) => {
             setQuery(e.target.value);
+            setLoading(true);
             if (!open) setOpen(true);
           }}
           placeholder="Buscar pessoas, grupos..."
           aria-label="Pesquisar pessoas, grupos e trilhas"
-          className="h-9 w-36 rounded-lg border border-line bg-surface pl-8 pr-8 text-xs text-ink placeholder-ink-subtle outline-none transition focus:w-52 focus:border-line-active focus:bg-elevated sm:w-48 sm:focus:w-64"
+          className="h-9 w-48 rounded-lg border border-line bg-surface pl-8 pr-14 text-xs text-ink placeholder-ink-subtle outline-none transition focus:w-64 focus:border-line-active focus:bg-elevated"
         />
         {query ? (
           <button
             type="button"
             onClick={() => {
               setQuery("");
+              setLoading(true);
               inputRef.current?.focus();
             }}
             aria-label="Limpar busca"
@@ -165,14 +205,38 @@ export function GlobalSearch() {
             <X className="h-3.5 w-3.5" />
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute right-2 hidden rounded border border-line bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle md:inline">
-            ⌘K
+          <kbd className="pointer-events-none absolute right-2 rounded border border-line bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle">
+            Ctrl K
           </kbd>
         )}
       </div>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-[min(92vw,420px)] overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl">
+        <div className="fixed inset-x-3 top-16 z-50 mx-auto max-w-[420px] overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl md:absolute md:inset-x-auto md:right-0 md:top-11 md:mx-0 md:w-[420px]">
+          {/* Campo de busca mobile dentro do painel */}
+          <div className="flex items-center gap-2 border-b border-line bg-canvas px-3 py-2.5 md:hidden">
+            <Search className="h-4 w-4 shrink-0 text-ink-subtle" />
+            <input
+              ref={mobileInputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLoading(true);
+              }}
+              placeholder="Buscar pessoas, grupos ou trilhas..."
+              className="w-full bg-transparent text-xs text-ink placeholder-ink-subtle outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Fechar busca"
+              className="rounded p-1 text-ink-subtle hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2 text-[11px] font-medium text-ink-subtle">
             <span>
               {query.trim()
@@ -183,9 +247,11 @@ export function GlobalSearch() {
           </div>
 
           <div className="max-h-[70vh] divide-y divide-line overflow-y-auto">
-            {!loading && !hasAnyResult && (
+            {!loading && hasFetched && !hasAnyResult && (
               <div className="p-6 text-center text-xs text-ink-muted">
-                Nenhum resultado encontrado para &ldquo;{query}&rdquo;.
+                {query.trim()
+                  ? `Nenhum resultado encontrado para "${query.trim()}".`
+                  : "Nenhum destaque disponível no momento."}
               </div>
             )}
 

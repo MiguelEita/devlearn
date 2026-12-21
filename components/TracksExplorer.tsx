@@ -226,15 +226,17 @@ export function TracksExplorer({ tracks }: TracksExplorerProps) {
                           href={`/lesson/${nextLesson.id}`}
                           className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-white"
                         >
-                          <span>Continuar Trilha</span>
+                          <span>
+                            {completedCount === 0 ? "Começar Trilha" : "Continuar Trilha"}
+                          </span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
-                      ) : (
+                      ) : totalLessons > 0 ? (
                         <div className="inline-flex items-center gap-1.5 rounded-lg border border-sage/35 bg-sage/10 px-3.5 py-2 text-xs font-semibold text-sage">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Concluída</span>
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 

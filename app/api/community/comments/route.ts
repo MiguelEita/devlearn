@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Faça login para comentar." }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => null)) as {
       postId?: unknown;
       content?: unknown;
@@ -20,12 +25,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
-    }
-
-    const postExists = await prisma.post.findUnique({ where: { id: postId } });
+    const postExists = await prisma.post.findUnique({
+      where: { id: postId },
+      select: { id: true },
+    });
     if (!postExists) {
       return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
     }
@@ -42,7 +45,6 @@ export async function POST(request: Request) {
             id: true,
             name: true,
             username: true,
-            role: true,
           },
         },
       },

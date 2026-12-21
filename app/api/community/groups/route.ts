@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/current-user";
 
 export async function POST(request: Request) {
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Faça login para criar um grupo." }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => null)) as {
       name?: unknown;
       description?: unknown;
@@ -17,7 +22,9 @@ export async function POST(request: Request) {
         ? body.description.trim().slice(0, 260)
         : null;
     const rawInvites = Array.isArray(body?.inviteUserIds)
-      ? body.inviteUserIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+      ? body.inviteUserIds
+          .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          .slice(0, 20)
       : [];
 
     if (name.length < 3) {
@@ -25,11 +32,6 @@ export async function POST(request: Request) {
         { error: "O nome do grupo precisa ter pelo menos 3 caracteres." },
         { status: 400 }
       );
-    }
-
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
-      return NextResponse.json({ error: "Usuário atual não encontrado." }, { status: 404 });
     }
 
     // Garantir criador + convidados válidos sem duplicatas
@@ -74,6 +76,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/community");
+    revalidatePath("/profile");
 
     return NextResponse.json({ group }, { status: 201 });
   } catch (error) {

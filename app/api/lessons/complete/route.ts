@@ -3,13 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
 import { parseLessonContent } from "@/lib/lesson-content";
-
-function toDayIndex(date: Date): number {
-  return Math.floor(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) /
-      (24 * 60 * 60 * 1000)
-  );
-}
+import { calculateUserStreak } from "@/lib/streak";
 
 export async function POST(request: Request) {
   try {
@@ -34,8 +28,8 @@ export async function POST(request: Request) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { error: "Usuário inicial não encontrado. Execute o seed do banco de dados." },
-        { status: 404 }
+        { error: "Você precisa estar autenticado para enviar respostas." },
+        { status: 401 }
       );
     }
 
@@ -44,7 +38,7 @@ export async function POST(request: Request) {
         {
           error: "NO_LIVES",
           message:
-            "Você está sem vidas no momento! Aguarde a recuperação ou restaure suas vidas para tentar novamente.",
+            "Você está sem vidas no momento! Aguarde a recuperação ou pratique uma revisão para ganhar +1 vida.",
           blocked: true,
           nextLifeAt: getNextLifeAt(user),
           user: {
@@ -79,79 +73,54 @@ export async function POST(request: Request) {
       const now = new Date();
 
       const result = await prisma.$transaction(async (tx) => {
-        const existingProgress = await tx.userProgress.findUnique({
-          where: {
-            userId_lessonId: {
+        // Inserção atômica protegida contra requisições simultâneas (evita XP duplicado)
+        const inserted = await tx.userProgress.createMany({
+          data: [
+            {
               userId: user.id,
               lessonId: lesson.id,
+              completed: true,
+              completedAt: now,
             },
-          },
+          ],
+          skipDuplicates: true,
         });
 
-        const alreadyCompleted = Boolean(existingProgress?.completed);
+        let newlyCompleted = inserted.count === 1;
 
-        const latestCompletion = await tx.userProgress.findFirst({
-          where: {
-            userId: user.id,
-            completed: true,
-            completedAt: { not: null },
-          },
-          orderBy: { completedAt: "desc" },
-        });
-
-        await tx.userProgress.upsert({
-          where: {
-            userId_lessonId: {
+        if (!newlyCompleted) {
+          const marked = await tx.userProgress.updateMany({
+            where: {
               userId: user.id,
               lessonId: lesson.id,
+              completed: false,
             },
-          },
-          update: {
-            completed: true,
-            completedAt: existingProgress?.completedAt ?? now,
-          },
-          create: {
-            userId: user.id,
-            lessonId: lesson.id,
-            completed: true,
-            completedAt: now,
-          },
-        });
-
-        let xpEarned = 0;
-        let nextStreak = user.streak;
-
-        if (!alreadyCompleted) {
-          xpEarned = lesson.xpReward;
-          const todayIdx = toDayIndex(now);
-          const lastIdx = latestCompletion?.completedAt
-            ? toDayIndex(latestCompletion.completedAt)
-            : null;
-
-          if (lastIdx === null) {
-            nextStreak = Math.max(1, user.streak + 1);
-          } else if (todayIdx === lastIdx) {
-            nextStreak = Math.max(1, user.streak);
-          } else if (todayIdx - lastIdx === 1) {
-            nextStreak = user.streak + 1;
-          } else {
-            nextStreak = 1;
-          }
+            data: {
+              completed: true,
+              completedAt: now,
+            },
+          });
+          newlyCompleted = marked.count === 1;
         }
 
-        const updatedUser =
-          !alreadyCompleted
-            ? await tx.user.update({
-                where: { id: user.id },
-                data: {
-                  xp: { increment: xpEarned },
-                  weeklyXp: { increment: xpEarned },
-                  streak: nextStreak,
-                },
-              })
-            : user;
+        const alreadyCompleted = !newlyCompleted;
+        const xpEarned = newlyCompleted ? lesson.xpReward : 0;
 
-        return { updatedUser, xpEarned, alreadyCompleted };
+        if (newlyCompleted) {
+          const nextStreak = await calculateUserStreak(tx, user.id, [], now);
+          const updatedUser = await tx.user.update({
+            where: { id: user.id },
+            data: {
+              xp: { increment: xpEarned },
+              weeklyXp: { increment: xpEarned },
+              streak: nextStreak,
+            },
+          });
+          return { updatedUser, xpEarned, alreadyCompleted };
+        }
+
+        const freshUser = (await tx.user.findUnique({ where: { id: user.id } })) ?? user;
+        return { updatedUser: freshUser, xpEarned: 0, alreadyCompleted };
       });
 
       revalidatePath("/");
@@ -174,17 +143,20 @@ export async function POST(request: Request) {
       });
     }
 
-    // Resposta incorreta -> desconta 1 vida
-    const nextLives = Math.max(0, user.lives - 1);
+    // Resposta incorreta -> desconta 1 vida atomicamente (sem ficar negativa)
     const shouldResetTimer = user.lives === user.maxLives;
-
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        lives: { gt: 0 },
+      },
       data: {
-        lives: nextLives,
+        lives: { decrement: 1 },
         ...(shouldResetTimer ? { lastLifeRest: new Date() } : {}),
       },
     });
+
+    const updatedUser = (await prisma.user.findUnique({ where: { id: user.id } })) ?? user;
 
     revalidatePath("/");
     revalidatePath(`/lesson/${lesson.id}`);

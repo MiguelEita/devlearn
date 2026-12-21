@@ -27,6 +27,8 @@ export function NavLinks() {
           <Link
             key={href}
             href={href}
+            title={label}
+            aria-label={label}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:text-[13px] ${
               isActive
                 ? "bg-elevated text-ink ring-1 ring-line-active"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -121,6 +121,21 @@ export function ProfileClient({
     message: string;
   } | null>(null);
 
+  // Sincroniza amizades vindas do servidor (ex: após adicionar/remover pela GlobalSearch)
+  const friendIdsPropKey = [...initialFriendIds].sort().join(",");
+  const [prevFriendIdsKey, setPrevFriendIdsKey] = useState(friendIdsPropKey);
+  if (prevFriendIdsKey !== friendIdsPropKey) {
+    setPrevFriendIdsKey(friendIdsPropKey);
+    setFriendIds(new Set(initialFriendIds));
+  }
+
+  useLayoutEffect(() => {
+    return () => {
+      setFeedback(null);
+      setFriendFeedback(null);
+    };
+  }, []);
+
   const previewName = mode === "create" ? newName || "Novo Dev" : name || currentUser.username;
   const previewUsername =
     mode === "create" ? newUsername || "seu_username" : username || currentUser.username;
@@ -166,12 +181,32 @@ export function ProfileClient({
           avatarUrl,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        user?: {
+          name: string | null;
+          username: string;
+          bio: string | null;
+          title: string;
+          avatarColor: string;
+          avatarIcon: string;
+          avatarUrl: string | null;
+        };
+      };
       if (!res.ok) {
         setFeedback({ type: "error", message: data.error || "Erro ao atualizar perfil." });
         return;
       }
-      setFeedback({ type: "success", message: "Perfil salvo no PostgreSQL!" });
+      if (data.user) {
+        setName(data.user.name ?? "");
+        setUsername(data.user.username);
+        setBio(data.user.bio ?? "");
+        setTitle(data.user.title);
+        setAvatarColor(data.user.avatarColor);
+        setAvatarIcon(data.user.avatarIcon);
+        setAvatarUrl(data.user.avatarUrl ?? "");
+      }
+      setFeedback({ type: "success", message: "Perfil atualizado com sucesso!" });
       router.refresh();
     } catch {
       setFeedback({ type: "error", message: "Falha de conexão ao salvar perfil." });
@@ -585,8 +620,8 @@ export function ProfileClient({
                   Pesquisar e Adicionar Pessoas
                 </h2>
                 <p className="mt-0.5 text-xs text-ink-muted">
-                  Busque por nome, `@username` ou título para adicionar amigos e competir na
-                  liga semanal.
+                  Busque por nome, <code className="font-mono text-ink">@username</code> ou título
+                  para adicionar amigos e competir na liga semanal.
                 </p>
               </div>
 

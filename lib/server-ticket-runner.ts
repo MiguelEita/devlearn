@@ -30,7 +30,7 @@ function validateUserCodeSafety(code: string): string | null {
   }
   for (const rule of FORBIDDEN_PATTERNS) {
     if (rule.pattern.test(code)) {
-      return `Identificador não permitido no sandbox de desafios: \`${rule.label}\`.`;
+      return `Identificador não permitido no sandbox de desafios: ${rule.label}.`;
     }
   }
   return null;
@@ -46,28 +46,67 @@ function createSandboxedContext(): vm.Context {
   });
 }
 
+interface SandboxOutcome {
+  ok: boolean;
+  value?: unknown;
+  mutatedArgs?: unknown[];
+  error?: string;
+}
+
 function runInSandbox(
   code: string,
   functionName: string,
   args: unknown[]
-): unknown {
+): SandboxOutcome {
   const ctx = createSandboxedContext();
   const serializedArgs = JSON.stringify(args);
 
+  // Captura referências originais de JSON ANTES do código do usuário executar
+  // e converte erros em strings dentro da própria VM (sem tocar em objetos da VM no host)
   const scriptSource = `
     "use strict";
-    ${code}
-    if (typeof ${functionName} !== "function") {
-      throw new Error("Função ${functionName} não encontrada.");
-    }
-    const __args = JSON.parse(${JSON.stringify(serializedArgs)});
-    const __out = ${functionName}(...__args);
-    JSON.stringify({ value: __out, mutatedArgs: __args });
+    const __safeStringify = JSON.stringify;
+    const __safeParse = JSON.parse;
+    const __safeErrorMsg = function(e) {
+      try {
+        if (e && typeof e === "object" && typeof e.message === "string") {
+          return e.message.slice(0, 240);
+        }
+        if (typeof e === "string") return e.slice(0, 240);
+      } catch (_) {}
+      return "Erro durante a execução do código.";
+    };
+
+    (function() {
+      try {
+        ${code}
+        if (typeof ${functionName} !== "function") {
+          return __safeStringify({ ok: false, error: "Função ${functionName} não encontrada." });
+        }
+        const __args = __safeParse(${JSON.stringify(serializedArgs)});
+        const __out = ${functionName}(...__args);
+        return __safeStringify({ ok: true, value: __out, mutatedArgs: __args });
+      } catch (err) {
+        return __safeStringify({ ok: false, error: __safeErrorMsg(err) });
+      }
+    })();
   `;
 
-  const script = new vm.Script(scriptSource, { filename: "ticket-submission.js" });
-  const raw = script.runInContext(ctx, { timeout: EXECUTION_TIMEOUT_MS }) as string;
-  return JSON.parse(raw) as { value: unknown; mutatedArgs: unknown[] };
+  try {
+    const script = new vm.Script(scriptSource, { filename: "ticket-submission.js" });
+    const raw = script.runInContext(ctx, { timeout: EXECUTION_TIMEOUT_MS });
+    if (typeof raw !== "string") {
+      return { ok: false, error: "Retorno inválido do sandbox (verifique ciclos ou tipo não serializável)." };
+    }
+    return JSON.parse(raw) as SandboxOutcome;
+  } catch (err) {
+    // Nunca chama String(err) em objetos vindos de dentro da VM (evita bypass de timeout via toString)
+    const msg =
+      err instanceof Error && typeof err.message === "string"
+        ? err.message.slice(0, 240)
+        : "Tempo limite excedido ou erro de sintaxe no código.";
+    return { ok: false, error: msg };
+  }
 }
 
 export function runTicketTestsOnServer(
@@ -92,14 +131,45 @@ export function runTicketTestsOnServer(
   try {
     const checkCtx = createSandboxedContext();
     const checkScript = new vm.Script(
-      `"use strict";\n${code}\nif (typeof ${ticket.functionName} !== "function") { throw new Error("Função ${ticket.functionName} não encontrada."); }`,
+      `
+      "use strict";
+      const __safeStringify = JSON.stringify;
+      (function() {
+        try {
+          ${code}
+          if (typeof ${ticket.functionName} !== "function") {
+            return __safeStringify({ ok: false, error: "Função ${ticket.functionName} não encontrada." });
+          }
+          return __safeStringify({ ok: true });
+        } catch (err) {
+          const msg = err && typeof err === "object" && typeof err.message === "string"
+            ? err.message.slice(0, 240)
+            : "Erro ao carregar a função.";
+          return __safeStringify({ ok: false, error: msg });
+        }
+      })();
+      `,
       { filename: "ticket-check.js" }
     );
-    checkScript.runInContext(checkCtx, { timeout: EXECUTION_TIMEOUT_MS });
+    const rawCheck = checkScript.runInContext(checkCtx, { timeout: EXECUTION_TIMEOUT_MS });
+    if (typeof rawCheck === "string") {
+      const parsed = JSON.parse(rawCheck) as { ok?: boolean; error?: string };
+      if (!parsed.ok) {
+        return {
+          allPassed: false,
+          compileError: parsed.error || "Erro ao validar a função.",
+          results: [],
+        };
+      }
+    }
   } catch (err) {
+    const msg =
+      err instanceof Error && typeof err.message === "string"
+        ? err.message.slice(0, 240)
+        : "Erro de sintaxe no código.";
     return {
       allPassed: false,
-      compileError: err instanceof Error ? err.message : "Erro de sintaxe no código.",
+      compileError: msg,
       results: [],
     };
   }
@@ -111,20 +181,18 @@ export function runTicketTestsOnServer(
     args: unknown[],
     verify: (value: unknown, mutatedArgs: unknown[]) => { ok: boolean; details: string }
   ) => {
-    try {
-      const { value, mutatedArgs } = runInSandbox(code, ticket.functionName, args) as {
-        value: unknown;
-        mutatedArgs: unknown[];
-      };
-      const res = verify(value, mutatedArgs);
-      results.push({ name, passed: res.ok, details: res.details });
-    } catch (err) {
+    const outcome = runInSandbox(code, ticket.functionName, args);
+    if (!outcome.ok) {
       results.push({
         name,
         passed: false,
-        details: `Erro na execução isolada: ${err instanceof Error ? err.message : String(err)}`,
+        details: `Erro na execução isolada: ${outcome.error ?? "Erro desconhecido"}`,
       });
+      return;
     }
+
+    const res = verify(outcome.value, outcome.mutatedArgs ?? []);
+    results.push({ name, passed: res.ok, details: res.details });
   };
 
   if (ticketCode === "TK-101") {

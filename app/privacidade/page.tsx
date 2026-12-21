@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Política de Privacidade — DevLearn",
+  title: "Política de Privacidade",
 };
 
 export default function PrivacidadePage() {
@@ -37,7 +37,8 @@ export default function PrivacidadePage() {
           <h2 className="text-base font-bold text-ink">3. Segurança e Cookies</h2>
           <p>
             Senhas cadastradas diretamente na plataforma são protegidas com hash criptográfico
-            salgado (`scrypt`). Utilizamos cookies `HttpOnly` assinados exclusivamente para manter
+            salgado (<code className="font-mono text-ink">scrypt</code>). Utilizamos cookies{" "}
+            <code className="font-mono text-ink">HttpOnly</code> assinados exclusivamente para manter
             sua sessão autenticada.
           </p>
         </section>

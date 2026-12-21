@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { attachSessionCookie } from "@/lib/auth";
+import { attachSessionCookie, PUBLIC_USER_SELECT } from "@/lib/auth";
 
 export async function POST(request: Request) {
   if (process.env.NODE_ENV === "production") {
@@ -19,7 +19,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Informe o userId." }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: PUBLIC_USER_SELECT,
+    });
     if (!user) {
       return NextResponse.json({ error: "Perfil não encontrado." }, { status: 404 });
     }

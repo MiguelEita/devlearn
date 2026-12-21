@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Termos de Uso — DevLearn",
+  title: "Termos de Uso",
 };
 
 export default function TermosPage() {
