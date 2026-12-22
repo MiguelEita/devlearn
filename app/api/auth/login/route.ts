@@ -72,6 +72,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "E-mail/usuário ou senha incorretos." }, { status: 401 });
     }
 
+    if (user.isBanned) {
+      return NextResponse.json(
+        {
+          error: user.banReason
+            ? `Conta suspensa pela moderação: ${user.banReason}`
+            : "Sua conta foi suspensa pela moderação da DevLearn.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (!user.passwordHash) {
       return NextResponse.json(
         {

@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import { calculateUserStreak } from "@/lib/streak";
-import type { User } from "@prisma/client";
+import { isAdminEmail } from "@/lib/site-config";
+import { Role, type User } from "@prisma/client";
 
 export const DEFAULT_USER_EMAIL = "dev@plataforma.com";
 export const LIFE_REGEN_MINUTES = 30;
@@ -30,8 +31,17 @@ async function loadCurrentUser(): Promise<User | null> {
     where: { id: activeUserId },
   });
 
-  if (!user) {
+  if (!user || user.isBanned) {
     return null;
+  }
+
+  // Garante privilégio ADMIN automático para e-mails administradores configurados
+  if (user.role !== Role.ADMIN && isAdminEmail(user.email)) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { role: Role.ADMIN },
+    });
+    user = { ...user, role: Role.ADMIN };
   }
 
   // Regeneração atômica de vidas (protegida contra race condition entre requests simultâneos)

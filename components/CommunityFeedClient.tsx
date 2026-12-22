@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -11,6 +12,7 @@ import {
   Plus,
   Search,
   Send,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -77,6 +79,7 @@ interface CommunityFeedClientProps {
   directoryUsers: CommunityMemberUser[];
   currentUserId: string;
   currentUserName: string;
+  isAdmin?: boolean;
   initialFriendIds: string[];
   initialOpenGroupId: string | null;
 }
@@ -111,10 +114,12 @@ export function CommunityFeedClient({
   directoryUsers,
   currentUserId,
   currentUserName,
+  isAdmin = false,
   initialFriendIds,
   initialOpenGroupId,
 }: CommunityFeedClientProps) {
   const router = useRouter();
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   // Busca na comunidade (posts e grupos)
   const [searchQuery, setSearchQuery] = useState("");
@@ -364,6 +369,36 @@ export function CommunityFeedClient({
     }
   }
 
+  async function handleDeletePost(postId: string) {
+    if (!window.confirm("Deseja excluir esta publicação?")) return;
+    setDeletingKey(`post:${postId}`);
+    try {
+      const res = await fetch("/api/community/posts", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId }),
+      });
+      if (res.ok) router.refresh();
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  async function handleDeleteComment(commentId: string) {
+    if (!window.confirm("Deseja excluir este comentário?")) return;
+    setDeletingKey(`comment:${commentId}`);
+    try {
+      const res = await fetch("/api/community/comments", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commentId }),
+      });
+      if (res.ok) router.refresh();
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
   async function handleToggleFriend(targetUserId: string) {
     const isAlreadyFriend = friendIds.has(targetUserId);
     setFriendBusyId(targetUserId);
@@ -542,7 +577,10 @@ export function CommunityFeedClient({
                     className="space-y-4 rounded-xl border border-line bg-surface p-5"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
+                      <Link
+                        href={`/u/${post.author.username}`}
+                        className="group flex min-w-0 items-center gap-3"
+                      >
                         <UserAvatar
                           name={post.author.name}
                           username={post.author.username}
@@ -551,9 +589,11 @@ export function CommunityFeedClient({
                           avatarIcon={post.author.avatarIcon}
                           size="md"
                         />
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-ink">{displayName}</span>
+                            <span className="truncate text-sm font-bold text-ink transition group-hover:text-ember">
+                              {displayName}
+                            </span>
                             <span className="font-mono text-xs text-ink-subtle">
                               @{post.author.username}
                             </span>
@@ -570,34 +610,52 @@ export function CommunityFeedClient({
                             <span>• {formatDatePtBr(post.createdAt)}</span>
                           </div>
                         </div>
-                      </div>
+                      </Link>
 
-                      {!isAuthorCurrent && (
-                        <button
-                          type="button"
-                          disabled={friendBusyId === post.author.id}
-                          onClick={() => handleToggleFriend(post.author.id)}
-                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
-                            isAuthorFriend
-                              ? "border-sage/35 bg-sage/10 text-sage"
-                              : "border-line bg-elevated text-ink-muted hover:border-line-active hover:text-ink"
-                          }`}
-                        >
-                          {friendBusyId === post.author.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : isAuthorFriend ? (
-                            <>
-                              <Check className="h-3 w-3" />
-                              <span>Amigo</span>
-                            </>
-                          ) : (
-                            <>
-                              <UserPlus className="h-3 w-3" />
-                              <span>Adicionar</span>
-                            </>
-                          )}
-                        </button>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {!isAuthorCurrent && (
+                          <button
+                            type="button"
+                            disabled={friendBusyId === post.author.id}
+                            onClick={() => handleToggleFriend(post.author.id)}
+                            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
+                              isAuthorFriend
+                                ? "border-sage/35 bg-sage/10 text-sage"
+                                : "border-line bg-elevated text-ink-muted hover:border-line-active hover:text-ink"
+                            }`}
+                          >
+                            {friendBusyId === post.author.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : isAuthorFriend ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                <span>Seguindo</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus className="h-3 w-3" />
+                                <span>Seguir</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                        {(isAuthorCurrent || isAdmin) && (
+                          <button
+                            type="button"
+                            disabled={deletingKey === `post:${post.id}`}
+                            onClick={() => handleDeletePost(post.id)}
+                            title="Excluir publicação"
+                            aria-label="Excluir publicação"
+                            className="rounded-md p-1.5 text-ink-subtle transition hover:bg-ember/15 hover:text-ember disabled:opacity-40"
+                          >
+                            {deletingKey === `post:${post.id}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
@@ -620,25 +678,46 @@ export function CommunityFeedClient({
 
                       {post.comments.length > 0 && (
                         <div className="space-y-2">
-                          {post.comments.map((comment) => (
-                            <div
-                              key={comment.id}
-                              className="rounded-lg border border-line bg-canvas px-3.5 py-2.5"
-                            >
-                              <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                                <span className="font-semibold text-ink">
-                                  {comment.author.name || comment.author.username}{" "}
-                                  <span className="font-mono font-normal text-ink-subtle">
-                                    @{comment.author.username}
-                                  </span>
-                                </span>
-                                <span className="text-[11px] text-ink-subtle">
-                                  {formatDatePtBr(comment.createdAt)}
-                                </span>
+                          {post.comments.map((comment) => {
+                            const canDeleteComment =
+                              comment.author.id === currentUserId || isAdmin;
+                            return (
+                              <div
+                                key={comment.id}
+                                className="rounded-lg border border-line bg-canvas px-3.5 py-2.5"
+                              >
+                                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                                  <Link
+                                    href={`/u/${comment.author.username}`}
+                                    className="font-semibold text-ink transition hover:text-ember"
+                                  >
+                                    {comment.author.name || comment.author.username}{" "}
+                                    <span className="font-mono font-normal text-ink-subtle">
+                                      @{comment.author.username}
+                                    </span>
+                                  </Link>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[11px] text-ink-subtle">
+                                      {formatDatePtBr(comment.createdAt)}
+                                    </span>
+                                    {canDeleteComment && (
+                                      <button
+                                        type="button"
+                                        disabled={deletingKey === `comment:${comment.id}`}
+                                        onClick={() => handleDeleteComment(comment.id)}
+                                        title="Excluir comentário"
+                                        aria-label="Excluir comentário"
+                                        className="rounded p-0.5 text-ink-subtle transition hover:text-ember"
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="text-sm text-ink-muted">{comment.content}</p>
                               </div>
-                              <p className="text-sm text-ink-muted">{comment.content}</p>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
 
@@ -995,7 +1074,11 @@ export function CommunityFeedClient({
                         key={member.id}
                         className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas p-2.5"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <Link
+                          href={`/u/${member.username}`}
+                          onClick={closeGroupModal}
+                          className="group flex min-w-0 flex-1 items-center gap-2.5"
+                        >
                           <UserAvatar
                             name={member.name}
                             username={member.username}
@@ -1005,17 +1088,18 @@ export function CommunityFeedClient({
                             size="sm"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-ink">
+                            <p className="truncate text-xs font-semibold text-ink transition group-hover:text-ember">
                               {member.name || member.username}{" "}
                               {isMe && (
                                 <span className="font-normal text-ember">(você)</span>
                               )}
                             </p>
                             <p className="truncate font-mono text-[11px] text-ink-subtle">
-                              @{member.username} • {member.weeklyXp} XP/sem
+                              <span className="text-sage">{member.weeklyXp} XP</span> • @
+                              {member.username}
                             </p>
                           </div>
-                        </div>
+                        </Link>
 
                         {!isMe && (
                           <button

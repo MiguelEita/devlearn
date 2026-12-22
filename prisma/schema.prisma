@@ -28,9 +28,14 @@ model User {
   avatarUrl     String?
   bio           String?
   title         String         @default("Code Explorer")
+  linkedinUrl   String?
+  instagramUrl  String?
+  githubUrl     String?
   avatarColor   String         @default("emerald")
   avatarIcon    String         @default("code")
   role          Role           @default(USER)
+  isBanned      Boolean        @default(false)
+  banReason     String?
   xp            Int            @default(0)
   weeklyXp      Int            @default(0)
   streak        Int            @default(0)

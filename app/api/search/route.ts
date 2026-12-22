@@ -25,13 +25,14 @@ export async function GET(request: Request) {
       prisma.user.findMany({
         where: cleanUserQuery
           ? {
+              isBanned: false,
               OR: [
                 { username: { contains: cleanUserQuery, mode: "insensitive" } },
                 { name: { contains: cleanUserQuery, mode: "insensitive" } },
                 { title: { contains: cleanUserQuery, mode: "insensitive" } },
               ],
             }
-          : undefined,
+          : { isBanned: false },
         orderBy: [{ weeklyXp: "desc" }, { xp: "desc" }],
         take: 6,
         select: {

@@ -32,6 +32,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   google_token_failed: "Não foi possível validar o token com o Google. Tente novamente.",
   google_profile_failed: "Não foi possível verificar os dados da sua conta Google.",
   google_unexpected: "Erro inesperado ao autenticar com o Google. Tente novamente.",
+  account_banned:
+    "Esta conta foi suspensa pela moderação por violar os Termos de Uso da DevLearn.",
 };
 
 function GoogleIcon() {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUp,
@@ -346,9 +347,10 @@ export function LeaderboardClient({
                       : "bg-[#C97B53] text-[#100F0E]";
 
                 return (
-                  <div
+                  <Link
                     key={player.id}
-                    className={`flex flex-col items-center rounded-xl border bg-surface p-4 text-center ${rankBorder}`}
+                    href={`/u/${player.username}`}
+                    className={`group flex flex-col items-center rounded-xl border bg-surface p-4 text-center transition hover:border-ember/60 ${rankBorder}`}
                   >
                     <span
                       className={`mb-2 inline-flex h-5 items-center rounded px-2 font-mono text-[11px] font-bold ${rankTag}`}
@@ -363,7 +365,7 @@ export function LeaderboardClient({
                       avatarIcon={player.avatarIcon}
                       size="lg"
                     />
-                    <p className="mt-2.5 max-w-full truncate text-sm font-bold text-ink">
+                    <p className="mt-2.5 max-w-full truncate text-sm font-bold text-ink transition group-hover:text-ember">
                       {player.name || player.username}
                     </p>
                     <p className="font-mono text-xs text-ink-subtle">@{player.username}</p>
@@ -371,7 +373,7 @@ export function LeaderboardClient({
                       <Zap className="h-3.5 w-3.5" />
                       {player.weeklyXp} XP
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -400,11 +402,12 @@ export function LeaderboardClient({
                 return (
                   <div
                     key={player.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition ${
+                    className={`flex items-center justify-between gap-3 px-4 py-3.5 transition sm:px-5 ${
                       player.isCurrentUser ? "bg-elevated/90" : "hover:bg-elevated/40"
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    {/* Esquerda: Posição + XP + Avatar + Perfil */}
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                           rank === 1
@@ -419,49 +422,58 @@ export function LeaderboardClient({
                         {rank <= 3 ? <Medal className="h-4 w-4" /> : `#${rank}`}
                       </div>
 
-                      <UserAvatar
-                        name={player.name}
-                        username={player.username}
-                        avatarUrl={player.avatarUrl}
-                        avatarColor={player.avatarColor}
-                        avatarIcon={player.avatarIcon}
-                        size="md"
-                      />
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-ink">
-                            {player.name || player.username}
-                          </span>
-                          {player.isCurrentUser && (
-                            <span className="rounded bg-ember/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ember">
-                              Você
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                          <span className="font-mono">@{player.username}</span>
-                          <span>•</span>
-                          <span className="text-ink-subtle">{player.title}</span>
-                          <span className="inline-flex items-center gap-0.5 font-mono text-ochre">
-                            <Flame className="h-3 w-3" />
-                            {player.streak}d
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="font-mono text-sm font-bold text-ink">
+                      {/* XP fixo à esquerda, alinhado em coluna */}
+                      <div className="w-[74px] shrink-0 rounded-lg border border-line bg-canvas px-2 py-1 text-left sm:w-[88px]">
+                        <p className="font-mono text-xs font-bold text-sage sm:text-sm">
                           {player.weeklyXp} XP
                         </p>
-                        <p className="font-mono text-[11px] text-ink-subtle">
-                          Total: {player.xp}
+                        <p className="font-mono text-[10px] text-ink-subtle">
+                          Total {player.xp}
                         </p>
                       </div>
 
-                      {!player.isCurrentUser && (
+                      <Link
+                        href={`/u/${player.username}`}
+                        className="group flex min-w-0 flex-1 items-center gap-2.5"
+                      >
+                        <UserAvatar
+                          name={player.name}
+                          username={player.username}
+                          avatarUrl={player.avatarUrl}
+                          avatarColor={player.avatarColor}
+                          avatarIcon={player.avatarIcon}
+                          size="md"
+                        />
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-ink transition group-hover:text-ember">
+                              {player.name || player.username}
+                            </span>
+                            {player.isCurrentUser && (
+                              <span className="rounded bg-ember/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ember">
+                                Você
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                            <span className="truncate font-mono">@{player.username}</span>
+                            <span className="hidden sm:inline">•</span>
+                            <span className="hidden truncate text-ink-subtle sm:inline">
+                              {player.title}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 font-mono text-ochre">
+                              <Flame className="h-3 w-3" />
+                              {player.streak}d
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                    </div>
+
+                    {/* Direita: Botão Seguir / Amigo */}
+                    <div className="shrink-0">
+                      {!player.isCurrentUser ? (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -477,15 +489,22 @@ export function LeaderboardClient({
                           ) : player.isFriend ? (
                             <>
                               <Check className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Amigo</span>
+                              <span className="hidden sm:inline">Seguindo</span>
                             </>
                           ) : (
                             <>
                               <UserPlus className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Adicionar</span>
+                              <span className="hidden sm:inline">Seguir</span>
                             </>
                           )}
                         </button>
+                      ) : (
+                        <Link
+                          href="/profile"
+                          className="inline-flex items-center rounded-lg border border-line bg-canvas px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink-muted transition hover:border-line-active hover:text-ink"
+                        >
+                          Perfil
+                        </Link>
                       )}
                     </div>
                   </div>
@@ -568,7 +587,10 @@ export function LeaderboardClient({
                       key={dev.id}
                       className="flex items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas p-2.5"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <Link
+                        href={`/u/${dev.username}`}
+                        className="group flex min-w-0 flex-1 items-center gap-2"
+                      >
                         <UserAvatar
                           name={dev.name}
                           username={dev.username}
@@ -578,14 +600,15 @@ export function LeaderboardClient({
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-ink">
+                          <p className="truncate text-xs font-semibold text-ink transition group-hover:text-ember">
                             {dev.name || dev.username}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-ink-subtle">
-                            @{dev.username} • {dev.weeklyXp} XP
+                          <p className="truncate font-mono text-[11px] text-sage">
+                            {dev.weeklyXp} XP{" "}
+                            <span className="text-ink-subtle">• @{dev.username}</span>
                           </p>
                         </div>
-                      </div>
+                      </Link>
                       <button
                         type="button"
                         disabled={isBusy}
@@ -597,7 +620,7 @@ export function LeaderboardClient({
                         ) : (
                           <>
                             <UserPlus className="h-3 w-3" />
-                            <span>Adicionar</span>
+                            <span>Seguir</span>
                           </>
                         )}
                       </button>
@@ -625,7 +648,10 @@ export function LeaderboardClient({
                       key={friend.id}
                       className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <Link
+                        href={`/u/${friend.username}`}
+                        className="group flex min-w-0 flex-1 items-center gap-2"
+                      >
                         <UserAvatar
                           name={friend.name}
                           username={friend.username}
@@ -635,14 +661,14 @@ export function LeaderboardClient({
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-ink">
+                          <p className="truncate text-xs font-semibold text-ink transition group-hover:text-ember">
                             {friend.name || friend.username}
                           </p>
                           <p className="font-mono text-[11px] text-sage">
                             {friend.weeklyXp} XP/sem
                           </p>
                         </div>
-                      </div>
+                      </Link>
                       <button
                         type="button"
                         disabled={busyFriendId === friend.id}

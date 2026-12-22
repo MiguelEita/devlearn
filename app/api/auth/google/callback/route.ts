@@ -187,6 +187,10 @@ export async function GET(request: Request) {
       return redirectClearingState(`${origin}/?authError=google_unexpected`, isHttps);
     }
 
+    if (user.isBanned) {
+      return redirectClearingState(`${origin}/?authError=account_banned`, isHttps);
+    }
+
     revalidatePath("/");
     revalidatePath("/leaderboard");
     revalidatePath("/profile");

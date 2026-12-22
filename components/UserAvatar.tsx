@@ -67,8 +67,10 @@ export function UserAvatar({
   const trimmedUrl = avatarUrl?.trim() ?? "";
 
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const canShowImage =
-    Boolean(trimmedUrl) && /^https?:\/\//i.test(trimmedUrl) && failedUrl !== trimmedUrl;
+  const isValidSrc =
+    /^https?:\/\//i.test(trimmedUrl) ||
+    /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedUrl);
+  const canShowImage = Boolean(trimmedUrl) && isValidSrc && failedUrl !== trimmedUrl;
 
   if (canShowImage) {
     return (

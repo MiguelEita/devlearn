@@ -268,7 +268,11 @@ export function GlobalSearch() {
                         key={user.id}
                         className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 transition hover:bg-elevated"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <Link
+                          href={`/u/${user.username}`}
+                          onClick={() => setOpen(false)}
+                          className="group flex min-w-0 flex-1 items-center gap-2.5"
+                        >
                           <UserAvatar
                             name={user.name}
                             username={user.username}
@@ -278,17 +282,18 @@ export function GlobalSearch() {
                             size="sm"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-ink">
+                            <p className="truncate text-xs font-semibold text-ink transition group-hover:text-ember">
                               {user.name || user.username}{" "}
                               {user.isCurrentUser && (
                                 <span className="font-normal text-ink-subtle">(você)</span>
                               )}
                             </p>
                             <p className="truncate font-mono text-[11px] text-ink-muted">
-                              @{user.username} • {user.weeklyXp} XP/sem
+                              <span className="text-sage">{user.weeklyXp} XP</span> • @
+                              {user.username}
                             </p>
                           </div>
-                        </div>
+                        </Link>
 
                         {!user.isCurrentUser && (
                           <button

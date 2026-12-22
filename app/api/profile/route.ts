@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { attachSessionCookie, PUBLIC_USER_SELECT } from "@/lib/auth";
 import { AVATAR_COLORS, AVATAR_ICONS } from "@/lib/avatar-presets";
+import { normalizeSocialUrl, validateAvatarValue } from "@/lib/site-config";
 
 const VALID_COLORS = new Set(AVATAR_COLORS.map((c) => c.id));
 const VALID_ICONS = new Set<string>(AVATAR_ICONS.map((i) => i.id));
@@ -15,26 +16,6 @@ function sanitizeUsername(raw: string): string {
     .replace(/^@+/, "")
     .toLowerCase()
     .replace(/[^a-z0-9._-]/g, "");
-}
-
-function validateAvatarUrl(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    const allowedProtocols =
-      process.env.NODE_ENV === "production" ? ["https:"] : ["https:", "http:"];
-    if (!allowedProtocols.includes(parsed.protocol)) {
-      return null;
-    }
-    if (parsed.username || parsed.password) {
-      return null;
-    }
-    return parsed.toString().slice(0, 500);
-  } catch {
-    return null;
-  }
 }
 
 // Editar / customizar o perfil ativo
@@ -70,8 +51,84 @@ export async function PATCH(request: Request) {
       typeof body.avatarIcon === "string" && VALID_ICONS.has(body.avatarIcon)
         ? body.avatarIcon
         : user.avatarIcon;
-    const avatarUrl =
-      body.avatarUrl !== undefined ? validateAvatarUrl(body.avatarUrl) : user.avatarUrl;
+
+    let avatarUrl = user.avatarUrl;
+    if (body.avatarUrl !== undefined) {
+      const rawAvatar = typeof body.avatarUrl === "string" ? body.avatarUrl.trim() : "";
+      if (!rawAvatar) {
+        avatarUrl = null;
+      } else {
+        const validated = validateAvatarValue(rawAvatar);
+        if (!validated) {
+          return NextResponse.json(
+            {
+              error:
+                "Imagem ou URL de foto inválida. Escolha uma imagem menor da galeria ou informe uma URL HTTPS válida.",
+            },
+            { status: 400 }
+          );
+        }
+        avatarUrl = validated;
+      }
+    }
+
+    // Redes sociais opcionais (GitHub, LinkedIn, Instagram)
+    let githubUrl = user.githubUrl;
+    if (body.githubUrl !== undefined) {
+      const raw = typeof body.githubUrl === "string" ? body.githubUrl.trim() : "";
+      if (!raw) {
+        githubUrl = null;
+      } else {
+        const normalized = normalizeSocialUrl("github", raw);
+        if (!normalized) {
+          return NextResponse.json(
+            { error: "Link do GitHub inválido. Ex: seu-usuario ou https://github.com/seu-usuario" },
+            { status: 400 }
+          );
+        }
+        githubUrl = normalized;
+      }
+    }
+
+    let linkedinUrl = user.linkedinUrl;
+    if (body.linkedinUrl !== undefined) {
+      const raw = typeof body.linkedinUrl === "string" ? body.linkedinUrl.trim() : "";
+      if (!raw) {
+        linkedinUrl = null;
+      } else {
+        const normalized = normalizeSocialUrl("linkedin", raw);
+        if (!normalized) {
+          return NextResponse.json(
+            {
+              error:
+                "Link do LinkedIn inválido. Ex: seu-nome ou https://linkedin.com/in/seu-nome",
+            },
+            { status: 400 }
+          );
+        }
+        linkedinUrl = normalized;
+      }
+    }
+
+    let instagramUrl = user.instagramUrl;
+    if (body.instagramUrl !== undefined) {
+      const raw = typeof body.instagramUrl === "string" ? body.instagramUrl.trim() : "";
+      if (!raw) {
+        instagramUrl = null;
+      } else {
+        const normalized = normalizeSocialUrl("instagram", raw);
+        if (!normalized) {
+          return NextResponse.json(
+            {
+              error:
+                "Link do Instagram inválido. Ex: @seu.perfil ou https://instagram.com/seu.perfil",
+            },
+            { status: 400 }
+          );
+        }
+        instagramUrl = normalized;
+      }
+    }
 
     if (name.length < 2) {
       return NextResponse.json(
@@ -107,12 +164,16 @@ export async function PATCH(request: Request) {
         avatarColor,
         avatarIcon,
         avatarUrl,
+        githubUrl,
+        linkedinUrl,
+        instagramUrl,
       },
       select: PUBLIC_USER_SELECT,
     });
 
     revalidatePath("/");
     revalidatePath("/profile");
+    revalidatePath(`/u/${updated.username}`);
     revalidatePath("/leaderboard");
     revalidatePath("/community");
 
@@ -162,7 +223,7 @@ export async function POST(request: Request) {
       typeof body.avatarIcon === "string" && VALID_ICONS.has(body.avatarIcon)
         ? body.avatarIcon
         : "code";
-    const avatarUrl = validateAvatarUrl(body.avatarUrl);
+    const avatarUrl = validateAvatarValue(body.avatarUrl);
 
     if (name.length < 2) {
       return NextResponse.json(

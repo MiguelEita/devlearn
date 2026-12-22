@@ -2,6 +2,7 @@ import { connection, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { isUserAdmin } from "@/lib/site-config";
 
 export async function GET() {
   await connection();
@@ -106,5 +107,45 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Erro em POST /api/community/posts:", error);
     return NextResponse.json({ error: "Erro ao criar post." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const body = (await request.json().catch(() => null)) as { postId?: unknown } | null;
+    const postId = typeof body?.postId === "string" ? body.postId.trim() : "";
+    if (!postId) {
+      return NextResponse.json({ error: "Informe o postId." }, { status: 400 });
+    }
+
+    const post = await prisma.post.findUnique({
+      where: { id: postId },
+      select: { id: true, authorId: true },
+    });
+    if (!post) {
+      return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    }
+
+    if (post.authorId !== user.id && !isUserAdmin(user)) {
+      return NextResponse.json(
+        { error: "Você só pode excluir suas próprias publicações." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.post.delete({ where: { id: post.id } });
+    revalidatePath("/community");
+    revalidatePath("/profile");
+    revalidatePath("/admin");
+
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    console.error("Erro em DELETE /api/community/posts:", error);
+    return NextResponse.json({ error: "Erro ao excluir post." }, { status: 500 });
   }
 }

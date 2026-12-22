@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Briefcase,
   CheckCircle2,
   ChevronRight,
@@ -15,7 +17,9 @@ import {
   Play,
   Rocket,
   RotateCcw,
+  Skull,
   Terminal,
+  X,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -27,6 +31,12 @@ import {
   type TicketDifficulty,
   type TicketTestCaseResult,
 } from "@/lib/office-tickets";
+import {
+  pickDefeatMessage,
+  pickStrikeWarning,
+  type OfficeDefeatMessage,
+  type OfficeWarningMessage,
+} from "@/lib/office-defeat-messages";
 import { OfficeScene2D } from "@/components/OfficeScene2D";
 import { TicketLivePreview } from "@/components/TicketLivePreview";
 import { PixelNpcSprite } from "@/components/PixelSprites";
@@ -110,6 +120,12 @@ export function OfficeModeClient({
   const [deploying, setDeploying] = useState(false);
   const [lives, setLives] = useState(initialUser.lives);
 
+  // Sistema de 5 strikes + tela de derrota ("demissão") sem repetir frases em sequência
+  const recentWarningKeysRef = useRef<string[]>([]);
+  const recentDefeatIndicesRef = useRef<number[]>([]);
+  const [strikeWarning, setStrikeWarning] = useState<OfficeWarningMessage | null>(null);
+  const [defeatModal, setDefeatModal] = useState<OfficeDefeatMessage | null>(null);
+
   // Sincroniza vidas e chamados entregues quando o servidor entrega novos props (ex: após recuperar vida pela Navbar)
   const completedPropKey = [...initialCompletedCodes].sort().join(",");
   const [prevSyncKey, setPrevSyncKey] = useState(`${initialUser.lives}|${completedPropKey}`);
@@ -118,6 +134,9 @@ export function OfficeModeClient({
     setPrevSyncKey(currentSyncKey);
     setLives(initialUser.lives);
     setCompletedCodes(new Set(initialCompletedCodes));
+    if (initialUser.lives > 0 && defeatModal) {
+      setDefeatModal(null);
+    }
   }
 
   const currentCode = codeByTicket[activeTicket.code] ?? activeTicket.starterCode;
@@ -155,6 +174,13 @@ export function OfficeModeClient({
     }
   }
 
+  function triggerDefeatScreen() {
+    const picked = pickDefeatMessage(recentDefeatIndicesRef.current);
+    recentDefeatIndicesRef.current = [...recentDefeatIndicesRef.current.slice(-5), picked.index];
+    setDefeatModal(picked.message);
+    setCustomNpcSpeech(picked.message.speech);
+  }
+
   async function handleDeploy() {
     if (deploying || isBlocked) return;
     setDeploying(true);
@@ -186,6 +212,8 @@ export function OfficeModeClient({
       if (data.evaluation) {
         setTestOutput(data.evaluation);
       }
+
+      const nextLives = data.user?.lives ?? lives;
       if (data.user) {
         setLives(data.user.lives);
       }
@@ -193,21 +221,37 @@ export function OfficeModeClient({
       if (res.status === 403) {
         setLives(0);
         setMissionState("failed");
-        setCustomNpcSpeech(
-          data.message || "Sem vidas disponíveis para subir deploy em produção!"
-        );
+        setStrikeWarning(null);
+        triggerDefeatScreen();
         return;
       }
 
       if (data.deployed) {
         setCompletedCodes((prev) => new Set(prev).add(activeTicket.code));
         setMissionState("success");
+        setStrikeWarning(null);
+        setDefeatModal(null);
         setLastXpEarned(data.xpEarned ?? 0);
         setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.successSpeech);
         router.refresh();
       } else {
         setMissionState("failed");
-        setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.failSpeech);
+        if (nextLives <= 0) {
+          setStrikeWarning(null);
+          triggerDefeatScreen();
+        } else {
+          const picked = pickStrikeWarning(
+            nextLives,
+            initialUser.maxLives,
+            recentWarningKeysRef.current
+          );
+          recentWarningKeysRef.current = [
+            ...recentWarningKeysRef.current.slice(-6),
+            picked.key,
+          ];
+          setStrikeWarning(picked.message);
+          setCustomNpcSpeech(picked.message.speech);
+        }
         router.refresh();
       }
     } catch {
@@ -307,6 +351,70 @@ export function OfficeModeClient({
         }
         onReplayWalk={() => setWalkTriggerKey((k) => k + 1)}
       />
+
+      {/* Aviso de Strike (quando erra deploy e ainda restam vidas) */}
+      {strikeWarning && !isBlocked && (
+        <div className="flex flex-col gap-2 rounded-xl border border-ochre/40 bg-[#1C1812] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ochre" />
+            <div>
+              <p className="font-mono text-xs font-bold text-ochre">
+                {strikeWarning.badge} • {strikeWarning.headline}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Dica: clique em <strong className="text-ink">Testar Localmente</strong> antes de
+                fazer deploy — testes locais não descontam vidas!
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 font-mono text-xs font-semibold text-ember">
+            Vidas: {lives}/{initialUser.maxLives}
+          </span>
+        </div>
+      )}
+
+      {/* Banner de Demissão quando entra no escritório já com 0 vidas */}
+      {isBlocked && !defeatModal && (
+        <div className="flex flex-col gap-3 rounded-xl border border-ember/50 bg-[#1D1211] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ember/40 bg-ember/15 text-ember">
+              <Skull className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-ember">
+                Expediente Bloqueado (5/5 Strikes — 0 Vidas)
+              </p>
+              <p className="text-xs text-ink-muted">
+                O RH suspendeu seu acesso ao deploy após 5 erros. Revise 1 lição para voltar ao
+                time agora!
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerDefeatScreen}
+              className="rounded-lg border border-ember/40 bg-surface px-3 py-2 font-mono text-xs font-semibold text-ember hover:bg-elevated"
+            >
+              Ver carta do RH
+            </button>
+            <PracticeLifeModal
+              lives={lives}
+              maxLives={initialUser.maxLives}
+              variant="button"
+              buttonLabel="Revisar e ser recontratado (+1 vida)"
+              onLifeEarned={(newLives) => {
+                setLives(newLives);
+                setMissionState("idle");
+                setDefeatModal(null);
+                setCustomNpcSpeech(
+                  "Recontratado(a)! Boa volta ao time — agora bora rodar os testes locais e subir esse deploy!"
+                );
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Área Principal: Backlog de Chamados + Estação de Trabalho (Editor & Preview) */}
       <div
@@ -655,6 +763,109 @@ export function OfficeModeClient({
           </div>
         </div>
       </div>
+
+      {/* Tela de Derrota / Demissão (5/5 Strikes — 0 Vidas) */}
+      {defeatModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="office-defeat-title"
+        >
+          <div className="animate-bubble-pop relative w-full max-w-lg overflow-hidden rounded-2xl border-2 border-ember/70 bg-[#161211] shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setDefeatModal(null)}
+              aria-label="Fechar tela de derrota"
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-muted transition hover:bg-elevated hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            {/* Faixa de Alerta RH */}
+            <div className="border-b border-ember/40 bg-ember/15 px-6 py-4">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-extrabold uppercase tracking-widest text-ember">
+                <Skull className="h-4 w-4" />
+                <span>GAME OVER • AVISO DO RH</span>
+              </div>
+              <h2
+                id="office-defeat-title"
+                className="mt-1 font-mono text-2xl font-extrabold tracking-tight text-ink"
+              >
+                {defeatModal.title}
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">{defeatModal.subtitle}</p>
+            </div>
+
+            <div className="space-y-5 p-6">
+              {/* Medidor de 5/5 Strikes */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between font-mono text-[11px]">
+                  <span className="font-semibold text-ember">STRIKES DE PRODUÇÃO</span>
+                  <span className="font-bold text-ember">5 / 5 (SEM VIDAS)</span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-2 rounded-full bg-ember shadow-[0_0_8px_rgba(224,90,71,0.45)]"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Chefe Pixel Art + Balão de Demissão */}
+              <div className="flex flex-col items-center gap-4 rounded-xl border border-line-active bg-surface p-4 sm:flex-row sm:items-start">
+                <div className="flex shrink-0 flex-col items-center">
+                  <div className="rounded-xl border border-ember/35 bg-[#1D1312] p-2">
+                    <PixelNpcSprite npcId={activeTicket.npc.id} stepFrame={0} facing="right" size={76} />
+                  </div>
+                  <span className="mt-1.5 font-mono text-[10px] font-bold text-ink">
+                    {activeTicket.npc.name}
+                  </span>
+                  <span className="font-mono text-[9px] text-ink-subtle">
+                    {activeTicket.npc.role}
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-center sm:text-left">
+                  <p className="font-mono text-xs leading-relaxed text-ink">
+                    &ldquo;{defeatModal.speech}&rdquo;
+                  </p>
+                  <p className="rounded-md border border-line bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-ochre">
+                    {defeatModal.hrNote}
+                  </p>
+                </div>
+              </div>
+
+              {/* Ações para Recontratação */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <Link
+                  href="/"
+                  className="inline-flex items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-muted transition hover:border-line-active hover:text-ink"
+                >
+                  Voltar às Trilhas
+                </Link>
+
+                <PracticeLifeModal
+                  lives={lives}
+                  maxLives={initialUser.maxLives}
+                  variant="button"
+                  buttonLabel="Provar valor — Revisar (+1 vida)"
+                  onLifeEarned={(newLives) => {
+                    setLives(newLives);
+                    setDefeatModal(null);
+                    setMissionState("idle");
+                    setCustomNpcSpeech(
+                      "Carta de demissão rasgada! Você provou seu valor na revisão — bora fazer esse deploy passar!"
+                    );
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

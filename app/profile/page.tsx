@@ -28,9 +28,11 @@ async function ProfileContent() {
     friendships,
     groupsCount,
     postRows,
+    commentRows,
     logicTrack,
   ] = await Promise.all([
     prisma.user.findMany({
+      where: { isBanned: false },
       orderBy: [{ weeklyXp: "desc" }, { createdAt: "asc" }],
       select: {
         id: true,
@@ -76,7 +78,33 @@ async function ProfileContent() {
     }),
     prisma.post.findMany({
       where: { authorId: user.id },
-      select: { createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        content: true,
+        codeSnippet: true,
+        language: true,
+        createdAt: true,
+        _count: { select: { comments: true } },
+      },
+    }),
+    prisma.comment.findMany({
+      where: { authorId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        content: true,
+        createdAt: true,
+        postId: true,
+        post: {
+          select: {
+            content: true,
+            author: { select: { username: true } },
+          },
+        },
+      },
     }),
     prisma.track.findUnique({
       where: { slug: "logica-de-programacao" },
@@ -129,6 +157,9 @@ async function ProfileContent() {
     avatarUrl: user.avatarUrl,
     bio: user.bio,
     title: user.title,
+    githubUrl: user.githubUrl,
+    linkedinUrl: user.linkedinUrl,
+    instagramUrl: user.instagramUrl,
     avatarColor: user.avatarColor,
     avatarIcon: user.avatarIcon,
     xp: user.xp,
@@ -149,6 +180,22 @@ async function ProfileContent() {
       initialFriendIds={friendIds}
       achievements={achievements}
       activityCalendar={activityCalendar}
+      userPosts={postRows.map((p) => ({
+        id: p.id,
+        content: p.content,
+        codeSnippet: p.codeSnippet,
+        language: p.language,
+        createdAt: p.createdAt.toISOString(),
+        commentsCount: p._count.comments,
+      }))}
+      userComments={commentRows.map((c) => ({
+        id: c.id,
+        content: c.content,
+        createdAt: c.createdAt.toISOString(),
+        postId: c.postId,
+        postExcerpt: c.post.content,
+        postAuthorUsername: c.post.author.username,
+      }))}
       allowAccountSwitch={process.env.NODE_ENV !== "production"}
     />
   );

@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Flame, Terminal, Zap } from "lucide-react";
 import { getCurrentUser } from "@/lib/current-user";
+import { DISCORD_INVITE_URL, isUserAdmin } from "@/lib/site-config";
 import { NavLinks } from "@/components/NavLinks";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
+import { DiscordLogo } from "@/components/DiscordIcon";
 
 async function NavbarRightSection() {
   const user = await getCurrentUser();
@@ -14,6 +16,16 @@ async function NavbarRightSection() {
   if (!user) {
     return (
       <div className="flex items-center gap-2">
+        <a
+          href={DISCORD_INVITE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Entrar no Discord da comunidade DevLearn"
+          aria-label="Discord da comunidade DevLearn"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#5865F2]/35 bg-[#5865F2]/15 text-[#8A94FF] transition hover:bg-[#5865F2] hover:text-white"
+        >
+          <DiscordLogo className="h-4 w-4" />
+        </a>
         <Link
           href="/login"
           className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted transition hover:border-line-active hover:text-ink"
@@ -31,8 +43,19 @@ async function NavbarRightSection() {
   }
 
   return (
-    <div className="flex items-center gap-2 sm:gap-2.5">
+    <div className="flex items-center gap-1.5 sm:gap-2">
       <GlobalSearch />
+
+      <a
+        href={DISCORD_INVITE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Discord da Comunidade — Salas de Estudo e Bate-Papo"
+        aria-label="Discord da Comunidade"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#5865F2]/35 bg-[#5865F2]/15 text-[#8A94FF] transition hover:bg-[#5865F2] hover:text-white"
+      >
+        <DiscordLogo className="h-4 w-4" />
+      </a>
 
       <div className="flex items-center gap-1.5">
         <div
@@ -85,7 +108,7 @@ async function NavbarRightSection() {
 async function AuthenticatedNavLinks() {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <NavLinks />;
+  return <NavLinks isAdmin={isUserAdmin(user)} />;
 }
 
 function RightSkeleton() {

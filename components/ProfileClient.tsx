@@ -1,16 +1,20 @@
 "use client";
 
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
+  Camera,
   Check,
   CheckCircle2,
   Flame,
   Loader2,
+  MessageSquare,
   Palette,
   Save,
   Search,
+  Trash2,
   Trophy,
   UserMinus,
   UserPlus,
@@ -27,6 +31,12 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
 import { AchievementsPanel } from "@/components/AchievementsPanel";
+import { SocialLinksBar } from "@/components/SocialLinksBar";
+import {
+  UserActivityFeed,
+  type ProfileActivityComment,
+  type ProfileActivityPost,
+} from "@/components/UserActivityFeed";
 import type {
   AchievementItem,
   ActivityCalendarData,
@@ -40,6 +50,9 @@ export interface ProfileUserData {
   avatarUrl: string | null;
   bio: string | null;
   title: string;
+  githubUrl: string | null;
+  linkedinUrl: string | null;
+  instagramUrl: string | null;
   avatarColor: string;
   avatarIcon: string;
   xp: number;
@@ -70,7 +83,53 @@ interface ProfileClientProps {
   initialFriendIds: string[];
   achievements: AchievementItem[];
   activityCalendar: ActivityCalendarData;
+  userPosts: ProfileActivityPost[];
+  userComments: ProfileActivityComment[];
   allowAccountSwitch: boolean;
+}
+
+async function compressGalleryImage(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Selecione um arquivo de imagem válido (JPG, PNG ou WebP).");
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    throw new Error("A foto selecionada é muito grande (máximo 8 MB).");
+  }
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Não foi possível ler a imagem selecionada."));
+      el.src = bitmapUrl;
+    });
+
+    const size = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Seu navegador não suportou o processamento da imagem.");
+
+    // Recorte quadrado centralizado
+    const minSide = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - minSide) / 2;
+    const sy = (img.naturalHeight - minSide) / 2;
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+    const webp = canvas.toDataURL("image/webp", 0.82);
+    if (webp.startsWith("data:image/webp") && webp.length < 170_000) {
+      return webp;
+    }
+    const jpeg = canvas.toDataURL("image/jpeg", 0.82);
+    if (jpeg.length >= 170_000) {
+      return canvas.toDataURL("image/jpeg", 0.65);
+    }
+    return jpeg;
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
 }
 
 export function ProfileClient({
@@ -79,21 +138,27 @@ export function ProfileClient({
   initialFriendIds,
   achievements,
   activityCalendar,
+  userPosts,
+  userComments,
   allowAccountSwitch,
 }: ProfileClientProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<"achievements" | "edit" | "friends" | "create">(
-    "achievements"
-  );
+  const [mode, setMode] = useState<
+    "achievements" | "community" | "edit" | "friends" | "create"
+  >("achievements");
 
   // Edição do perfil atual
   const [name, setName] = useState(currentUser.name ?? "");
   const [username, setUsername] = useState(currentUser.username);
   const [bio, setBio] = useState(currentUser.bio ?? "");
   const [title, setTitle] = useState(currentUser.title);
+  const [githubUrl, setGithubUrl] = useState(currentUser.githubUrl ?? "");
+  const [linkedinUrl, setLinkedinUrl] = useState(currentUser.linkedinUrl ?? "");
+  const [instagramUrl, setInstagramUrl] = useState(currentUser.instagramUrl ?? "");
   const [avatarColor, setAvatarColor] = useState(currentUser.avatarColor);
   const [avatarIcon, setAvatarIcon] = useState(currentUser.avatarIcon);
   const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl ?? "");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Criação de novo perfil
   const [newName, setNewName] = useState("");
@@ -163,6 +228,31 @@ export function ProfileClient({
       )
     : otherProfiles;
 
+  async function handleGalleryPhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const dataUrl = await compressGalleryImage(file);
+      setAvatarUrl(dataUrl);
+      setFeedback({
+        type: "success",
+        message: "Foto carregada! Clique em 'Salvar Customização' para aplicar no seu perfil.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof Error ? err.message : "Não foi possível processar a imagem da galeria.",
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   async function handleSaveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
@@ -176,6 +266,9 @@ export function ProfileClient({
           username,
           bio,
           title,
+          githubUrl,
+          linkedinUrl,
+          instagramUrl,
           avatarColor,
           avatarIcon,
           avatarUrl,
@@ -188,6 +281,9 @@ export function ProfileClient({
           username: string;
           bio: string | null;
           title: string;
+          githubUrl: string | null;
+          linkedinUrl: string | null;
+          instagramUrl: string | null;
           avatarColor: string;
           avatarIcon: string;
           avatarUrl: string | null;
@@ -202,6 +298,9 @@ export function ProfileClient({
         setUsername(data.user.username);
         setBio(data.user.bio ?? "");
         setTitle(data.user.title);
+        setGithubUrl(data.user.githubUrl ?? "");
+        setLinkedinUrl(data.user.linkedinUrl ?? "");
+        setInstagramUrl(data.user.instagramUrl ?? "");
         setAvatarColor(data.user.avatarColor);
         setAvatarIcon(data.user.avatarIcon);
         setAvatarUrl(data.user.avatarUrl ?? "");
@@ -373,6 +472,16 @@ export function ProfileClient({
             {achievements.filter((a) => a.unlocked).length}/{achievements.length} medalhas
           </span>
         </div>
+
+        {(currentUser.githubUrl || currentUser.linkedinUrl || currentUser.instagramUrl) && (
+          <div className="mt-3">
+            <SocialLinksBar
+              githubUrl={currentUser.githubUrl}
+              linkedinUrl={currentUser.linkedinUrl}
+              instagramUrl={currentUser.instagramUrl}
+            />
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
@@ -393,6 +502,21 @@ export function ProfileClient({
             >
               <Award className="h-3.5 w-3.5 text-ochre" />
               <span>Conquistas &amp; Atividade</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("community");
+                setFeedback(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 transition ${
+                mode === "community"
+                  ? "bg-elevated text-ink"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-ember" />
+              <span>Comentários &amp; Posts ({userPosts.length + userComments.length})</span>
             </button>
             <button
               type="button"
@@ -447,6 +571,14 @@ export function ProfileClient({
             <AchievementsPanel
               achievements={achievements}
               calendar={activityCalendar}
+            />
+          )}
+
+          {mode === "community" && (
+            <UserActivityFeed
+              posts={userPosts}
+              comments={userComments}
+              userLabel="Você"
             />
           )}
 
@@ -570,17 +702,111 @@ export function ProfileClient({
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                  URL de Foto (Opcional)
-                </label>
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://github.com/seu-usuario.png"
-                  className="w-full rounded-lg border border-line-active bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder-ink-subtle outline-none focus:border-ember"
-                />
+              {/* Foto da Galeria ou URL */}
+              <div className="space-y-3 rounded-xl border border-line bg-canvas p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                      Foto de Perfil (Galeria ou Link)
+                    </span>
+                    <p className="mt-0.5 text-xs text-ink-subtle">
+                      Escolha uma foto direto do seu celular/computador ou cole um link HTTPS.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ember/45 bg-ember/15 px-3 py-1.5 text-xs font-semibold text-ember transition hover:bg-ember hover:text-[#100F0E]">
+                      {uploadingPhoto ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                      <span>Escolher da galeria</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleGalleryPhotoChange}
+                        disabled={uploadingPhoto || saving}
+                        className="hidden"
+                      />
+                    </label>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAvatarUrl("")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:border-ember/40 hover:text-ember"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Remover</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {avatarUrl.startsWith("data:image/") ? (
+                  <p className="font-mono text-[11px] text-sage">
+                    ✓ Foto da galeria pronta para salvar (recorte quadrado otimizado).
+                  </p>
+                ) : (
+                  <input
+                    type="url"
+                    value={avatarUrl}
+                    onChange={(e) => setAvatarUrl(e.target.value)}
+                    placeholder="Ou cole uma URL HTTPS: https://github.com/seu-usuario.png"
+                    className="w-full rounded-lg border border-line-active bg-surface px-3.5 py-2 text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                  />
+                )}
+              </div>
+
+              {/* Redes Sociais (GitHub, LinkedIn, Instagram) */}
+              <div className="space-y-3 rounded-xl border border-line bg-canvas p-4">
+                <div>
+                  <span className="block font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                    Redes Sociais (Opcional)
+                  </span>
+                  <p className="mt-0.5 text-xs text-ink-subtle">
+                    Digite seu @usuario ou cole o link completo — exibiremos no seu perfil público.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                      GitHub
+                    </label>
+                    <input
+                      type="text"
+                      value={githubUrl}
+                      onChange={(e) => setGithubUrl(e.target.value)}
+                      placeholder="seu-usuario ou link"
+                      className="w-full rounded-lg border border-line-active bg-surface px-3 py-2 text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                      LinkedIn
+                    </label>
+                    <input
+                      type="text"
+                      value={linkedinUrl}
+                      onChange={(e) => setLinkedinUrl(e.target.value)}
+                      placeholder="seu-nome ou link"
+                      className="w-full rounded-lg border border-line-active bg-surface px-3 py-2 text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                      Instagram
+                    </label>
+                    <input
+                      type="text"
+                      value={instagramUrl}
+                      onChange={(e) => setInstagramUrl(e.target.value)}
+                      placeholder="@seu.perfil ou link"
+                      className="w-full rounded-lg border border-line-active bg-surface px-3 py-2 text-xs text-ink placeholder-ink-subtle outline-none focus:border-ember"
+                    />
+                  </div>
+                </div>
               </div>
 
               {feedback && (
@@ -661,9 +887,12 @@ export function ProfileClient({
                     return (
                       <div
                         key={person.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-line bg-canvas p-3"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas p-3"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <Link
+                          href={`/u/${person.username}`}
+                          className="group flex min-w-0 flex-1 items-center gap-3"
+                        >
                           <UserAvatar
                             name={person.name}
                             username={person.username}
@@ -673,20 +902,24 @@ export function ProfileClient({
                             size="md"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-ink">
+                            <p className="truncate text-sm font-semibold text-ink transition group-hover:text-ember">
                               {person.name || person.username}
                             </p>
                             <p className="truncate font-mono text-xs text-ink-muted">
-                              @{person.username} • {person.title} • {person.weeklyXp} XP/sem
+                              @{person.username} • {person.title}
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-sage">
+                              <Zap className="h-3 w-3" />
+                              {person.weeklyXp} XP/sem
                             </p>
                           </div>
-                        </div>
+                        </Link>
 
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleToggleFriend(person)}
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                             isFriend
                               ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
                               : "border-line-active bg-elevated text-ink hover:border-ember hover:bg-ember hover:text-[#100F0E]"

@@ -18,6 +18,7 @@ async function LeaderboardContent() {
   }
 
   const allUsers = await prisma.user.findMany({
+    where: { isBanned: false },
     orderBy: [{ weeklyXp: "desc" }, { xp: "desc" }, { streak: "desc" }],
     include: {
       _count: {

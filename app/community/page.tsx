@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { isUserAdmin } from "@/lib/site-config";
+import { DiscordStudyBanner } from "@/components/DiscordIcon";
 import {
   CommunityFeedClient,
   type CommunityGroupItem,
@@ -75,6 +77,7 @@ async function CommunityContent({
         },
       }),
       prisma.user.findMany({
+        where: { isBanned: false },
         orderBy: [{ weeklyXp: "desc" }, { name: "asc" }],
         select: {
           id: true,
@@ -141,6 +144,7 @@ async function CommunityContent({
       directoryUsers={directoryUsers}
       currentUserId={user?.id ?? ""}
       currentUserName={user?.name || user?.username || "Dev"}
+      isAdmin={isUserAdmin(user)}
       initialFriendIds={friendIds}
       initialOpenGroupId={initialGroupId ?? null}
     />
@@ -168,17 +172,20 @@ export default function CommunityPage({
 }) {
   return (
     <div className="space-y-7">
-      <section className="border-b border-line pb-6">
-        <p className="font-mono text-xs font-medium uppercase tracking-widest text-ember">
-          Comunidade &amp; Grupos de Estudo
-        </p>
-        <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-ink">
-          Troque código, crie grupos e estude junto.
-        </h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Publique trechos de código, monte seus próprios grupos de estudo, convide pessoas e
-          acompanhe quem está ativo em cada sala.
-        </p>
+      <section className="space-y-4 border-b border-line pb-6">
+        <div>
+          <p className="font-mono text-xs font-medium uppercase tracking-widest text-ember">
+            Comunidade &amp; Grupos de Estudo
+          </p>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-ink">
+            Troque código, crie grupos e estude junto.
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Publique trechos de código, monte seus próprios grupos de estudo, convide pessoas e
+            acompanhe quem está ativo em cada sala.
+          </p>
+        </div>
+        <DiscordStudyBanner />
       </section>
 
       <Suspense fallback={<CommunitySkeleton />}>

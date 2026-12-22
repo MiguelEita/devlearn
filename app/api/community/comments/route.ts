@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { isUserAdmin } from "@/lib/site-config";
 
 export async function POST(request: Request) {
   try {
@@ -56,5 +57,45 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Erro em POST /api/community/comments:", error);
     return NextResponse.json({ error: "Erro ao publicar comentário." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const body = (await request.json().catch(() => null)) as { commentId?: unknown } | null;
+    const commentId = typeof body?.commentId === "string" ? body.commentId.trim() : "";
+    if (!commentId) {
+      return NextResponse.json({ error: "Informe o commentId." }, { status: 400 });
+    }
+
+    const comment = await prisma.comment.findUnique({
+      where: { id: commentId },
+      select: { id: true, authorId: true },
+    });
+    if (!comment) {
+      return NextResponse.json({ error: "Comentário não encontrado." }, { status: 404 });
+    }
+
+    if (comment.authorId !== user.id && !isUserAdmin(user)) {
+      return NextResponse.json(
+        { error: "Você só pode excluir seus próprios comentários." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.comment.delete({ where: { id: comment.id } });
+    revalidatePath("/community");
+    revalidatePath("/profile");
+    revalidatePath("/admin");
+
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    console.error("Erro em DELETE /api/community/comments:", error);
+    return NextResponse.json({ error: "Erro ao excluir comentário." }, { status: 500 });
   }
 }
