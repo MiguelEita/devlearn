@@ -18,6 +18,13 @@ enum Difficulty {
   HARD
 }
 
+enum DuelStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  DECLINED
+}
+
 model User {
   id            String         @id @default(uuid())
   email         String         @unique
@@ -36,6 +43,7 @@ model User {
   role          Role           @default(USER)
   isBanned      Boolean        @default(false)
   banReason     String?
+  activeTrackId String?
   xp            Int            @default(0)
   weeklyXp      Int            @default(0)
   streak        Int            @default(0)
@@ -45,6 +53,7 @@ model User {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
+  activeTrack         Track?             @relation("UserActiveTrack", fields: [activeTrackId], references: [id], onDelete: SetNull)
   progress            UserProgress[]
   posts               Post[]
   comments            Comment[]
@@ -52,6 +61,30 @@ model User {
   sentFriendships     Friendship[]       @relation("UserFriendships")
   receivedFriendships Friendship[]       @relation("FriendOfUser")
   ticketCompletions   TicketCompletion[]
+  sentDuels           Duel[]             @relation("DuelChallenger")
+  receivedDuels       Duel[]             @relation("DuelOpponent")
+}
+
+model Duel {
+  id                String     @id @default(uuid())
+  challengerId      String
+  opponentId        String
+  trackSlug         String     @default("all")
+  questionIds       String
+  status            DuelStatus @default(PENDING)
+  challengerScore   Int?
+  challengerTimeMs  Int?
+  challengerDoneAt  DateTime?
+  opponentScore     Int?
+  opponentTimeMs    Int?
+  opponentDoneAt    DateTime?
+  winnerId          String?
+  xpStake           Int        @default(50)
+  createdAt         DateTime   @default(now())
+  completedAt       DateTime?
+
+  challenger        User       @relation("DuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
+  opponent          User       @relation("DuelOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
 }
 
 model TicketCompletion {
@@ -89,6 +122,7 @@ model Track {
   updatedAt     DateTime       @updatedAt
 
   modules       Module[]
+  activeUsers   User[]         @relation("UserActiveTrack")
 }
 
 model Module {
@@ -132,9 +166,11 @@ model Post {
   codeSnippet String?
   language    String?
   authorId    String
+  groupId     String?
   createdAt   DateTime  @default(now())
 
   author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  group       Group?    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   comments    Comment[]
 }
 
@@ -155,6 +191,7 @@ model Group {
   description String?
   createdAt   DateTime      @default(now())
   members     GroupMember[]
+  posts       Post[]
 }
 
 model GroupMember {

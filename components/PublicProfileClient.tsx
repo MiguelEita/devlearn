@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageSquare,
   Pencil,
+  Swords,
   Trophy,
   UserMinus,
   UserPlus,
@@ -78,23 +79,31 @@ export function PublicProfileClient({
   const displayName = profile.name || profile.username;
 
   async function handleToggleFriend() {
+    const wasFriend = isFriend;
     setBusy(true);
     setFeedback(null);
+    setIsFriend(!wasFriend);
     try {
-      const res = await fetch("/api/friends", {
-        method: isFriend ? "DELETE" : "POST",
+      const url = wasFriend
+        ? `/api/friends?friendId=${encodeURIComponent(profile.id)}`
+        : "/api/friends";
+      const res = await fetch(url, {
+        method: wasFriend ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId: profile.id }),
       });
-      if (res.ok) {
-        setIsFriend((prev) => !prev);
-        setFeedback(
-          isFriend
-            ? `@${profile.username} removido dos seus amigos.`
-            : `@${profile.username} adicionado aos seus amigos!`
-        );
-        router.refresh();
+      if (!res.ok) {
+        setIsFriend(wasFriend);
+        return;
       }
+      setFeedback(
+        wasFriend
+          ? `@${profile.username} removido dos seus amigos.`
+          : `@${profile.username} adicionado aos seus amigos!`
+      );
+      router.refresh();
+    } catch {
+      setIsFriend(wasFriend);
     } finally {
       setBusy(false);
     }
@@ -120,30 +129,39 @@ export function PublicProfileClient({
             <span>Editar meu perfil</span>
           </Link>
         ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleToggleFriend}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
-              isFriend
-                ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
-                : "border-ember bg-ember text-[#100F0E] hover:bg-ember-hover"
-            }`}
-          >
-            {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : isFriend ? (
-              <>
-                <UserMinus className="h-3.5 w-3.5" />
-                <span>Remover Amigo</span>
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Seguir / Adicionar</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/duels?challenge=${profile.id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-ochre/45 bg-ochre/15 px-3 py-1.5 text-xs font-bold text-ochre transition hover:bg-ochre hover:text-[#100F0E]"
+            >
+              <Swords className="h-3.5 w-3.5" />
+              <span>Desafiar X1</span>
+            </Link>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleToggleFriend}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
+                isFriend
+                  ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
+                  : "border-ember bg-ember text-[#100F0E] hover:bg-ember-hover"
+              }`}
+            >
+              {busy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : isFriend ? (
+                <>
+                  <UserMinus className="h-3.5 w-3.5" />
+                  <span>Deixar de Seguir</span>
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Seguir</span>
+                </>
+              )}
+            </button>
+          </div>
         )}
       </div>
 

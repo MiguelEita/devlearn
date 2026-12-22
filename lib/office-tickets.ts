@@ -1,4 +1,11 @@
+import { transpilePythonSubsetToJs } from "@/lib/python-subset";
+
 export type TicketDifficulty = "JUNIOR" | "PLENO" | "SENIOR";
+
+export type OfficeTrackSlug =
+  | "fundamentos-de-javascript"
+  | "logica-de-programacao"
+  | "python-do-zero";
 
 export type NpcSpriteId = "carla" | "leo" | "marcos" | "bia" | "helena";
 
@@ -10,6 +17,8 @@ export interface TicketTestCaseResult {
 
 export interface OfficeTicket {
   code: string;
+  trackSlug: OfficeTrackSlug;
+  language: "javascript" | "python";
   title: string;
   priority: "P3" | "P2" | "P1";
   difficulty: TicketDifficulty;
@@ -33,13 +42,18 @@ export interface OfficeTicket {
 }
 
 export const OFFICE_TICKETS: OfficeTicket[] = [
+  // =========================================================================
+  // TRILHA: JAVASCRIPT MODERNO (TK-101 .. TK-302)
+  // =========================================================================
   {
     code: "TK-101",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Adicionar filtro por categoria no catálogo",
     priority: "P3",
     difficulty: "JUNIOR",
     xpReward: 50,
-    department: "E-commerce",
+    department: "E-commerce JS",
     fileName: "src/features/catalog/filterByCategory.js",
     functionName: "filterByCategory",
     npc: {
@@ -60,7 +74,7 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
       "Filtrar corretamente por categoria exata (ex: 'hardware', 'livros')",
       "Não mutar o array original de produtos",
     ],
-    hint: "Use `if (!category || category === 'all') return products;` e depois `products.filter((item) => item.category === category)`.",
+    hint: "Use if (!category || category === 'all') return products; e depois products.filter((item) => item.category === category).",
     starterCode: `function filterByCategory(products, category) {
   // TODO: Se category for 'all' ou vazio, retorne todos os produtos.
   // Caso contrário, retorne apenas os produtos daquela categoria.
@@ -70,6 +84,8 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
   },
   {
     code: "TK-102",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Implementar botão de Favoritar (Toggle)",
     priority: "P3",
     difficulty: "JUNIOR",
@@ -95,7 +111,7 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
       "Remover o id quando ele já estiver em favorites",
       "Retornar sempre um novo array (sem mutar o array recebido)",
     ],
-    hint: "Cheque `favorites.includes(id)`: se true, retorne `favorites.filter((item) => item !== id)`; senão, retorne `[...favorites, id]`.",
+    hint: "Cheque favorites.includes(id): se true, retorne favorites.filter((item) => item !== id); senão, retorne [...favorites, id].",
     starterCode: `function toggleFavorite(favorites, id) {
   // TODO: Se o id já existe em favorites, remova-o.
   // Se não existir, adicione-o em um novo array.
@@ -105,6 +121,8 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
   },
   {
     code: "TK-201",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Motor de cupons de desconto no Checkout",
     priority: "P2",
     difficulty: "PLENO",
@@ -124,14 +142,14 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
         "Opa! O checkout deu valor errado em produção! Confere maiúsculas/minúsculas e o piso de R$ 0.",
     },
     briefing:
-      "Implemente applyCoupon(total, code) que recebe o valor numérico total e o código do cupom. Normalize o código (trim + toUpperCase): 'DEV10' aplica 10% de desconto, 'EMBER25' aplica 25% de desconto, 'FRETE0' subtrai 15 reais (mínimo 0). Qualquer outro código retorna total inalterado. Retorne o resultado arredondado para 2 casas decimais (`Number(val.toFixed(2))`).",
+      "Implemente applyCoupon(total, code) que recebe o valor numérico total e o código do cupom. Normalize o código (trim + toUpperCase): 'DEV10' aplica 10% de desconto, 'EMBER25' aplica 25% de desconto, 'FRETE0' subtrai 15 reais (mínimo 0). Qualquer outro código retorna total inalterado. Retorne o resultado arredondado para 2 casas decimais.",
     acceptanceCriteria: [
       "Aceitar códigos com espaços ou letras minúsculas (ex: ' dev10 ')",
-      "'DEV10' → 10% de desconto; 'EMBER25' → 25% de desconto",
-      "'FRETE0' → subtrai 15, sem nunca retornar valor negativo (Math.max(0, ...))",
+      "'DEV10' -> 10% de desconto; 'EMBER25' -> 25% de desconto",
+      "'FRETE0' -> subtrai 15, sem nunca retornar valor negativo (Math.max(0, ...))",
       "Cupom inválido retorna o total original sem erro",
     ],
-    hint: "Faça `const normalized = String(code || '').trim().toUpperCase();`, calcule o novo valor com if/switch e retorne `Number(Math.max(0, result).toFixed(2))`.",
+    hint: "Faça const normalized = String(code || '').trim().toUpperCase();, calcule o novo valor e retorne Number(Math.max(0, result).toFixed(2)).",
     starterCode: `function applyCoupon(total, code) {
   // TODO: Normalize o cupom (trim + toUpperCase)
   // DEV10 -> 10% off | EMBER25 -> 25% off | FRETE0 -> -15 (mínimo 0)
@@ -141,6 +159,8 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
   },
   {
     code: "TK-202",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Corrigir bug de quantidade negativa no Carrinho",
     priority: "P2",
     difficulty: "PLENO",
@@ -166,7 +186,7 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
       "Remover automaticamente o item quando qty ficar <= 0",
       "Manter os demais itens intactos e sem mutação dos objetos originais",
     ],
-    hint: "Use `items.map(item => item.id === id ? { ...item, qty: item.qty + delta } : item).filter(item => item.qty > 0)`.",
+    hint: "Use items.map(item => item.id === id ? { ...item, qty: item.qty + delta } : item).filter(item => item.qty > 0).",
     starterCode: `function updateCartQty(items, id, delta) {
   // TODO: Atualize a qty do item com o id informado somando delta.
   // Se a nova quantidade for <= 0, remova o item da lista.
@@ -176,6 +196,8 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
   },
   {
     code: "TK-301",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Busca + ordenação por prioridade no Board P1",
     priority: "P1",
     difficulty: "SENIOR",
@@ -188,21 +210,21 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
       name: "Marcos",
       role: "Tech Lead",
       speech:
-        "Chamado P1 urgente! Precisamos de searchAndSortTickets(tickets, query) filtrando pelo título (case-insensitive) e ordenando P1 → P2 → P3, desempatando por título A-Z!",
+        "Chamado P1 urgente! Precisamos de searchAndSortTickets(tickets, query) filtrando pelo título (case-insensitive) e ordenando P1 -> P2 -> P3, desempatando por título A-Z!",
       successSpeech:
         "Código de Sênior! O board de incidentes ficou rápido e perfeitamente ordenado.",
       failSpeech:
         "O ordenamento de prioridade P1/P2/P3 ou o desempate A-Z falhou em produção!",
     },
     briefing:
-      "Implemente searchAndSortTickets(tickets, query) onde cada ticket possui { id, title, priority } ('P1' | 'P2' | 'P3'). Filtre os tickets cujo title contenha query (ignorando maiúsculas/minúsculas e espaços extras). Em seguida, ordene os resultados por prioridade (P1 primeiro, depois P2, depois P3) e, em caso de mesma prioridade, por ordem alfabética de title (localeCompare).",
+      "Implemente searchAndSortTickets(tickets, query) onde cada ticket possui { id, title, priority } ('P1' | 'P2' | 'P3'). Filtre os tickets cujo title contenha query (ignorando maiúsculas/minúsculas e espaços extras). Em seguida, ordene por prioridade (P1 primeiro, depois P2, depois P3) e, em caso de empate, por ordem alfabética de title (localeCompare).",
     acceptanceCriteria: [
       "Filtrar pelo título de forma case-insensitive (com query vazia retorna todos)",
       "Ordenar P1 antes de P2 e P2 antes de P3",
-      "Desempatar tickets da mesma prioridade por título A → Z",
+      "Desempatar tickets da mesma prioridade por título A -> Z",
       "Não mutar o array original de tickets",
     ],
-    hint: "Crie um mapa `{ P1: 1, P2: 2, P3: 3 }`, filtre com `.filter(...)` e ordene com `.sort((a, b) => rank[a.priority] - rank[b.priority] || a.title.localeCompare(b.title))`.",
+    hint: "Crie um mapa { P1: 1, P2: 2, P3: 3 }, filtre com .filter(...) e ordene com .sort((a, b) => rank[a.priority] - rank[b.priority] || a.title.localeCompare(b.title)).",
     starterCode: `function searchAndSortTickets(tickets, query) {
   // TODO: Filtre pelo title (case-insensitive) e ordene:
   // 1) priority: P1 -> P2 -> P3
@@ -213,6 +235,8 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
   },
   {
     code: "TK-302",
+    trackSlug: "fundamentos-de-javascript",
+    language: "javascript",
     title: "Validador de senha forte + Score de Segurança",
     priority: "P1",
     difficulty: "SENIOR",
@@ -232,14 +256,14 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
         "A auditoria rejeitou o validador! Verifique o objeto { valid, score, missing } para senhas fracas e fortes.",
     },
     briefing:
-      "Implemente evaluatePassword(password) retornando { valid: boolean, score: number, missing: string[] }. Valide 4 regras na string password: (1) comprimento >= 8 -> se falhar adicione 'length' em missing; (2) conter letra maiúscula /[A-Z]/ -> 'uppercase'; (3) conter número /[0-9]/ -> 'number'; (4) conter símbolo /[!@#$%^&*]/ -> 'symbol'. O score é 4 - missing.length e valid é true apenas quando score === 4.",
+      "Implemente evaluatePassword(password) retornando { valid: boolean, score: number, missing: string[] }. Valide 4 regras: (1) comprimento >= 8 -> 'length'; (2) letra maiúscula /[A-Z]/ -> 'uppercase'; (3) número /[0-9]/ -> 'number'; (4) símbolo /[!@#$%^&*]/ -> 'symbol'. O score é 4 - missing.length e valid é true apenas quando score === 4.",
     acceptanceCriteria: [
       "Checar todas as 4 regras: 'length', 'uppercase', 'number', 'symbol'",
       "Retornar score de 0 a 4 igual ao número de regras atendidas",
       "Retornar valid: true somente quando todas as 4 regras passarem",
       "Retornar missing contendo as chaves das regras que faltam",
     ],
-    hint: "Crie `const missing = [];`, cheque cada regra com `if (...) missing.push(...)`, então calcule `const score = 4 - missing.length;` e retorne `{ valid: score === 4, score, missing }`.",
+    hint: "Crie const missing = [];, cheque cada regra, calcule const score = 4 - missing.length; e retorne { valid: score === 4, score, missing }.",
     starterCode: `function evaluatePassword(password) {
   const pwd = String(password || "");
   // TODO: Valide length (>=8), uppercase ([A-Z]), number ([0-9]), symbol ([!@#$%^&*])
@@ -248,7 +272,480 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
 }`,
     solutionPreviewNote: "Digite senhas no medidor de segurança ao vivo para ver seu score reagir!",
   },
+
+  // =========================================================================
+  // TRILHA: LÓGICA DE PROGRAMAÇÃO & ALGORITMOS (LG-101 .. LG-302)
+  // =========================================================================
+  {
+    code: "LG-101",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Classificador de Média Escolar",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 50,
+    department: "Sistemas Acadêmicos",
+    fileName: "algoritmos/classificarAluno.js",
+    functionName: "classificarAluno",
+    npc: {
+      id: "carla",
+      name: "Carla",
+      role: "Coordenadora de Produto",
+      speech:
+        "Fala dev! O colégio parceiro precisa de um algoritmo simples: recebe uma lista de notas, calcula a média e devolve 'APROVADO' (>= 7), 'RECUPERACAO' (>= 5) ou 'REPROVADO' (< 5).",
+      successSpeech:
+        "Mandou bem demais! O boletim automático já está classificando todos os alunos certinho!",
+      failSpeech:
+        "Opa! Alguns alunos receberam o status errado na média! Confere os limites 7 e 5 nos condicionais.",
+    },
+    briefing:
+      "Implemente classificarAluno(notas) recebendo um array de números (ex: [8, 6, 7]). Calcule a média aritmética das notas. Se a média for >= 7 retorne 'APROVADO'; se for >= 5 e < 7 retorne 'RECUPERACAO'; caso contrário retorne 'REPROVADO'. Se a lista estiver vazia, retorne 'REPROVADO'.",
+    acceptanceCriteria: [
+      "Calcular corretamente a média aritmética de qualquer quantidade de notas",
+      "Média >= 7 retorna 'APROVADO'",
+      "Média >= 5 e < 7 retorna 'RECUPERACAO'",
+      "Média < 5 (ou lista vazia) retorna 'REPROVADO'",
+    ],
+    hint: "Some todas as notas com um laço for, divida por notas.length e use if / else if / else.",
+    starterCode: `function classificarAluno(notas) {
+  // TODO: Calcule a média das notas e retorne:
+  // "APROVADO" (média >= 7), "RECUPERACAO" (média >= 5) ou "REPROVADO" (< 5)
+  return "REPROVADO";
+}`,
+    solutionPreviewNote: "Use 'Testar Localmente' para validar seu algoritmo em todos os cenários!",
+  },
+  {
+    code: "LG-102",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Acumulador de Números Pares",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 50,
+    department: "Motor de Relatórios",
+    fileName: "algoritmos/somarPares.js",
+    functionName: "somarPares",
+    npc: {
+      id: "leo",
+      name: "Léo",
+      role: "Analista de Sistemas",
+      speech:
+        "Precisamos de um laço com condição! Implementa somarPares(numeros) percorrendo a lista e somando apenas os valores pares (resto da divisão por 2 igual a zero).",
+      successSpeech:
+        "Lógica afiada! O acumulador de pares passou em todos os testes de mesa!",
+      failSpeech:
+        "A soma não bateu! Lembre do operador módulo (% 2 === 0) e de começar o acumulador em 0.",
+    },
+    briefing:
+      "Implemente somarPares(numeros) que recebe um array de números inteiros e retorna a soma apenas dos números pares. Se não houver nenhum número par (ou lista vazia), retorne 0.",
+    acceptanceCriteria: [
+      "Somar apenas os números divisíveis por 2 (n % 2 === 0)",
+      "Ignorar números ímpares (positivos ou negativos)",
+      "Retornar 0 quando não houver pares na lista",
+    ],
+    hint: "Crie let soma = 0;, percorra o array com for e, se num % 2 === 0, faça soma += num;.",
+    starterCode: `function somarPares(numeros) {
+  let soma = 0;
+  // TODO: Percorra o array e some apenas os números pares (n % 2 === 0)
+  return soma;
+}`,
+    solutionPreviewNote: "Teste seu laço + condição localmente antes de subir o deploy!",
+  },
+  {
+    code: "LG-201",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Algoritmo de Caixa Eletrônico (Cédulas)",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 100,
+    department: "Fintech Core",
+    fileName: "algoritmos/sacarNotas.js",
+    functionName: "sacarNotas",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead",
+      speech:
+        "Desafio clássico de lógica! Implementa sacarNotas(valor) devolvendo a MENOR quantidade de cédulas de 100, 50, 20, 10, 5 e 2 no formato { 100: x, 50: y, ... } (apenas notas usadas)!",
+      successSpeech:
+        "Show! O caixa eletrônico entregou o troco exato com o mínimo de cédulas!",
+      failSpeech:
+        "O caixa deu troco errado! Percorra das maiores notas (100) até as menores (2) usando divisão inteira e resto.",
+    },
+    briefing:
+      "Implemente sacarNotas(valor) para um caixa eletrônico com cédulas de [100, 50, 20, 10, 5, 2]. Retorne um objeto indicando quantas cédulas de cada valor foram usadas (incluindo apenas as cédulas com quantidade > 0). Ex: sacarNotas(185) -> { 100: 1, 50: 1, 20: 1, 10: 1, 5: 1 }.",
+    acceptanceCriteria: [
+      "Usar sempre a menor quantidade possível de cédulas (algoritmo guloso)",
+      "Incluir no objeto retornado apenas notas com quantidade maior que 0",
+      "Funcionar para valores como 185, 70 e 40",
+    ],
+    hint: "Percorra [100, 50, 20, 10, 5, 2]: qtd = Math.floor(restante / nota); se qtd > 0, resultado[nota] = qtd e restante = restante % nota.",
+    starterCode: `function sacarNotas(valor) {
+  const cedulas = [100, 50, 20, 10, 5, 2];
+  const resultado = {};
+  let restante = valor;
+  // TODO: Para cada cédula, calcule quantas cabem em restante e atualize restante
+  return resultado;
+}`,
+    solutionPreviewNote: "Clássico exercício de divisão inteira e resto — teste localmente!",
+  },
+  {
+    code: "LG-202",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Verificador de Palíndromo (Texto)",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 100,
+    department: "Processamento de Texto",
+    fileName: "algoritmos/ehPalindromo.js",
+    functionName: "ehPalindromo",
+    npc: {
+      id: "bia",
+      name: "Bia",
+      role: "QA Lead",
+      speech:
+        "Recebemos um ticket de validação de texto! Faz ehPalindromo(texto) ignorar maiúsculas e espaços, e retornar true se a frase for igual de trás pra frente (ex: 'Ame a ema')!",
+      successSpeech:
+        "Perfeito! Reconheceu até frases com espaços e maiúsculas misturadas!",
+      failSpeech:
+        "Falhou em frases com espaços ou maiúsculas! Lembra de limpar com toLowerCase() e remover espaços antes de inverter.",
+    },
+    briefing:
+      "Implemente ehPalindromo(texto) que retorna true se texto puder ser lido igualmente da esquerda para a direita e da direita para a esquerda, ignorando espaços e diferenças entre maiúsculas e minúsculas (ex: 'Arara' -> true, 'Ame a ema' -> true, 'DevLearn' -> false).",
+    acceptanceCriteria: [
+      "Ignorar letras maiúsculas/minúsculas (case-insensitive)",
+      "Ignorar espaços em branco na frase",
+      "Retornar boolean (true ou false)",
+    ],
+    hint: "Limpe com const limpo = String(texto).toLowerCase().replace(/\\s+/g, ''); e compare limpo === limpo.split('').reverse().join('').",
+    starterCode: `function ehPalindromo(texto) {
+  // TODO: Converta para minúsculas, remova espaços e compare com o texto invertido
+  return false;
+}`,
+    solutionPreviewNote: "Teste palavras e frases palíndromas antes de fazer deploy!",
+  },
+  {
+    code: "LG-301",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Detector de Duplicados no Lote",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 180,
+    department: "Integridade de Dados",
+    fileName: "algoritmos/encontrarDuplicados.js",
+    functionName: "encontrarDuplicados",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead",
+      speech:
+        "Chamado P1! Um lote de pedidos veio com IDs repetidos. Cria encontrarDuplicados(lista) retornando um array ordenado apenas com os itens que apareceram 2 ou mais vezes (sem repetir na resposta)!",
+      successSpeech:
+        "Algoritmo super limpo! Identificamos todos os pedidos duplicados em milissegundos!",
+      failSpeech:
+        "O detector retornou duplicados repetidos ou fora de ordem! Use um conjunto/mapa de contagem e ordene no final.",
+    },
+    briefing:
+      "Implemente encontrarDuplicados(lista) recebendo um array de números ou strings. Retorne um novo array contendo apenas os elementos que aparecem 2 ou mais vezes, sem repetir nenhum elemento na saída, em ordem crescente.",
+    acceptanceCriteria: [
+      "Identificar todos os valores que aparecem 2+ vezes",
+      "Cada duplicado deve aparecer apenas UMA vez no retorno",
+      "Retornar ordenado (números em ordem crescente ou strings A-Z)",
+    ],
+    hint: "Use um objeto/Map para contar ocorrências, filtre chaves com contagem >= 2 e ordene o resultado.",
+    starterCode: `function encontrarDuplicados(lista) {
+  // TODO: Conte a frequência de cada item e retorne os repetidos (únicos e ordenados)
+  return [];
+}`,
+    solutionPreviewNote: "Use um mapa de frequências (O(n)) para performance de sênior!",
+  },
+  {
+    code: "LG-302",
+    trackSlug: "logica-de-programacao",
+    language: "javascript",
+    title: "Validador de Parênteses Balanceados (Pilha)",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 180,
+    department: "Compiladores & Core",
+    fileName: "algoritmos/balanceado.js",
+    functionName: "balanceado",
+    npc: {
+      id: "helena",
+      name: "Helena",
+      role: "CTO",
+      speech:
+        "Desafio nível entrevista de big tech! Implementa balanceado(expressao) usando uma Pilha (Stack) para validar se (), [] e {} abrem e fecham na ordem certa!",
+      successSpeech:
+        "Impressionante! Pilha implementada com precisão cirúrgica — nível Staff Engineer!",
+      failSpeech:
+        "A pilha deixou passar um fechamento trocado como '([)]' ou esqueceu parêntese aberto no final!",
+    },
+    briefing:
+      "Implemente balanceado(expressao) que verifica se todos os símbolos '()', '[]' e '{}' na string expressao estão corretamente abertos e fechados na ordem correta (ignorando outros caracteres). Ex: '({[]})' -> true, '([)]' -> false, '((' -> false.",
+    acceptanceCriteria: [
+      "Validar os três pares: (), [] e {}",
+      "Rejeitar fechamentos fora de ordem como '([)]'",
+      "Rejeitar sobras abertas como '((' ou fechamento sem abertura como ')'",
+    ],
+    hint: "Use uma pilha array: ao abrir '(', '[', '{' faça push; ao fechar, dê pop e verifique se corresponde ao par esperado. No fim, pilha.length === 0.",
+    starterCode: `function balanceado(expressao) {
+  const pilha = [];
+  // TODO: Empilhe aberturas e valide cada fechamento com o topo da pilha
+  return false;
+}`,
+    solutionPreviewNote: "Algoritmo clássico de estrutura de dados (Pilha / Stack)!",
+  },
+
+  // =========================================================================
+  // TRILHA: PYTHON DO ZERO (PY-101 .. PY-302) — SINTAXE PYTHON REAL!
+  // =========================================================================
+  {
+    code: "PY-101",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Gerador de E-mail Corporativo em Python",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 50,
+    department: "Automação & RH (Python)",
+    fileName: "scripts/gerar_email.py",
+    functionName: "gerar_email",
+    npc: {
+      id: "carla",
+      name: "Carla",
+      role: "Product Manager",
+      speech:
+        "Bem-vindo ao time de Python! Primeiro chamado: cria a função gerar_email(nome_completo) pegando o primeiro e o último nome em minúsculas no formato primeiro.ultimo@devlearn.com!",
+      successSpeech:
+        "Python puro e elegante! Os novos colaboradores já receberam seus e-mails automáticos!",
+      failSpeech:
+        "Opa! O e-mail saiu com espaços ou maiúsculas! Usa .strip().lower().split() e f-string!",
+    },
+    briefing:
+      "Implemente em Python a função gerar_email(nome_completo) que remove espaços extras, converte para minúsculas, separa as palavras e retorna f'{primeiro}.{ultimo}@devlearn.com'. Se houver apenas 1 palavra, retorne f'{primeiro}@devlearn.com'.",
+    acceptanceCriteria: [
+      "Remover espaços extras e converter tudo para minúsculas",
+      "Usar primeiro e último nome separados por ponto (ex: 'Ana Maria Silva' -> 'ana.silva@devlearn.com')",
+      "Funcionar também para nome simples (ex: 'Miguel' -> 'miguel@devlearn.com')",
+    ],
+    hint: "Use partes = nome_completo.strip().lower().split(). Se len(partes) == 1 retorne f'{partes[0]}@devlearn.com', senão f'{partes[0]}.{partes[-1]}@devlearn.com'.",
+    starterCode: `def gerar_email(nome_completo):
+    # TODO: Limpe espaços, deixe minúsculo e separe com .split()
+    # Retorne primeiro.ultimo@devlearn.com (ou primeiro@devlearn.com se 1 nome)
+    return ""`,
+    solutionPreviewNote: "Escreva em Python de verdade (def, .strip(), .split(), f-strings)!",
+  },
+  {
+    code: "PY-102",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Monitor de Alertas de Temperatura (IoT)",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 50,
+    department: "Data & IoT (Python)",
+    fileName: "scripts/alertas_calor.py",
+    functionName: "alertas_calor",
+    npc: {
+      id: "leo",
+      name: "Léo",
+      role: "Engenheiro de Dados",
+      speech:
+        "Os sensores do data center mandaram várias temperaturas! Faz alertas_calor(leituras, limite) retornar uma nova lista só com as temperaturas >= limite!",
+      successSpeech:
+        "Boa! O painel de monitoramento já disparou os alertas de superaquecimento!",
+      failSpeech:
+        "Algo falhou no filtro de temperaturas! Confere se você usou >= limite e retornou uma lista.",
+    },
+    briefing:
+      "Implemente alertas_calor(leituras, limite) em Python recebendo uma lista de números e um limite. Retorne uma lista contendo apenas as temperaturas maiores ou iguais (>=) ao limite, mantendo a ordem original.",
+    acceptanceCriteria: [
+      "Incluir temperaturas estritamente maiores OU iguais ao limite",
+      "Retornar lista vazia [] se nenhuma leitura atingir o limite",
+      "Preservar a ordem original das leituras",
+    ],
+    hint: "Crie alertas = [], percorra for temp in leituras: e se temp >= limite: alertas.append(temp).",
+    starterCode: `def alertas_calor(leituras, limite):
+    alertas = []
+    # TODO: Adicione em alertas apenas as temperaturas >= limite
+    return alertas`,
+    solutionPreviewNote: "Use laço for + .append() em Python e teste localmente!",
+  },
+  {
+    code: "PY-201",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Resumo de Vendas por Categoria (Dicionários)",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 100,
+    department: "Analytics (Python)",
+    fileName: "scripts/total_por_categoria.py",
+    functionName: "total_por_categoria",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead Python",
+      speech:
+        "O financeiro pediu um relatório agrupado! Implementa total_por_categoria(vendas) somando o campo 'valor' de cada venda dentro de um dicionário organizado por 'categoria'!",
+      successSpeech:
+        "Dicionários dominados! O dashboard financeiro já atualizou os totais por categoria!",
+      failSpeech:
+        "O agrupamento por categoria não bateu! Usa totais[cat] = totais.get(cat, 0) + item['valor'].",
+    },
+    briefing:
+      "Implemente total_por_categoria(vendas) em Python recebendo uma lista de dicionários no formato {'categoria': 'tech', 'valor': 100}. Retorne um dicionário onde cada chave é a categoria e o valor é a soma total das vendas daquela categoria.",
+    acceptanceCriteria: [
+      "Somar corretamente múltiplas vendas da mesma categoria",
+      "Retornar {} quando a lista de vendas estiver vazia",
+      "Trabalhar com dicionários Python (.get ou verificação 'in')",
+    ],
+    hint: "Crie totais = {}, faça for venda in vendas:, cat = venda['categoria'], totais[cat] = totais.get(cat, 0) + venda['valor'].",
+    starterCode: `def total_por_categoria(vendas):
+    totais = {}
+    # TODO: Some venda["valor"] agrupando por venda["categoria"]
+    return totais`,
+    solutionPreviewNote: "Pratique dicionários Python (Mundo 3 do Curso em Vídeo)!",
+  },
+  {
+    code: "PY-202",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Analisador de Latência do Servidor",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 100,
+    department: "SRE & Observabilidade",
+    fileName: "scripts/analisar_latencia.py",
+    functionName: "analisar_latencia",
+    npc: {
+      id: "bia",
+      name: "Bia",
+      role: "QA & SRE Lead",
+      speech:
+        "Precisamos monitorar a API! Cria analisar_latencia(tempos) retornando um dicionário {'media': ..., 'maximo': ..., 'minimo': ...} com a média arredondada para 1 casa decimal!",
+      successSpeech:
+        "Métricas de SRE no ar! Média, pico e mínimo funcionando perfeitamente!",
+      failSpeech:
+        "As estatísticas não bateram! Lembra de usar sum(), len(), max(), min() e round(media, 1).",
+    },
+    briefing:
+      "Implemente analisar_latencia(tempos) em Python recebendo uma lista de tempos em ms. Retorne {'media': round(media, 1), 'maximo': max(tempos), 'minimo': min(tempos)}. Se tempos estiver vazia, retorne {'media': 0, 'maximo': 0, 'minimo': 0}.",
+    acceptanceCriteria: [
+      "Calcular média com round(..., 1), máximo e mínimo usando funções nativas do Python",
+      "Tratar lista vazia retornando zeros sem divisão por zero",
+      "Retornar dicionário com chaves exatas: 'media', 'maximo' e 'minimo'",
+    ],
+    hint: "Se len(tempos) == 0 retorne {'media': 0, 'maximo': 0, 'minimo': 0}. Senão calcule media = round(sum(tempos) / len(tempos), 1).",
+    starterCode: `def analisar_latencia(tempos):
+    if len(tempos) == 0:
+        return {"media": 0, "maximo": 0, "minimo": 0}
+    # TODO: Calcule media (round com 1 casa), maximo e minimo
+    return {"media": 0, "maximo": 0, "minimo": 0}`,
+    solutionPreviewNote: "Use sum(), len(), min(), max() e round() nativos do Python!",
+  },
+  {
+    code: "PY-301",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Contador de Frequência de Palavras em Logs",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 180,
+    department: "Engenharia de Dados",
+    fileName: "scripts/contar_palavras.py",
+    functionName: "contar_palavras",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead Python",
+      speech:
+        "Chamado P1 de dados! Precisamos analisar os logs: faz contar_palavras(texto) quebrar o texto em palavras minúsculas (ignorando espaços extras) e retornar um dicionário com a contagem de cada palavra!",
+      successSpeech:
+        "Análise de logs rodando liso! Pipeline de NLP aprovado em produção!",
+      failSpeech:
+        "A contagem de palavras falhou! Confere .lower().split() para ignorar maiúsculas e múltiplos espaços.",
+    },
+    briefing:
+      "Implemente contar_palavras(texto) em Python que converte texto para minúsculas, divide por espaços (ignorando múltiplos espaços) e retorna um dicionário mapeando cada palavra ao número de ocorrências. Texto vazio retorna {}.",
+    acceptanceCriteria: [
+      "Ignorar diferenças entre maiúsculas e minúsculas ('Erro' e 'erro' somam juntas)",
+      "Ignorar espaços extras no início, fim ou entre palavras",
+      "Retornar {} para texto vazio ou apenas espaços",
+    ],
+    hint: "Faça palavras = texto.lower().split(), crie contagem = {} e para cada p em palavras: contagem[p] = contagem.get(p, 0) + 1.",
+    starterCode: `def contar_palavras(texto):
+    contagem = {}
+    # TODO: Converta para minúsculas, quebre com .split() e conte cada palavra
+    return contagem`,
+    solutionPreviewNote: "Base de análise de texto e processamento de logs em Python!",
+  },
+  {
+    code: "PY-302",
+    trackSlug: "python-do-zero",
+    language: "python",
+    title: "Normalizador & Deduplicador de Cadastros",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 180,
+    department: "Dados & CRM (Python)",
+    fileName: "scripts/limpar_emails.py",
+    functionName: "limpar_emails",
+    npc: {
+      id: "helena",
+      name: "Helena",
+      role: "CTO",
+      speech:
+        "Base de CRM veio toda suja! Implementa limpar_emails(lista) removendo espaços, deixando minúsculo, descartando itens sem '@' e retornando a lista SEM duplicados e em ordem alfabética!",
+      successSpeech:
+        "Limpeza de dados impecável! Base de CRM 100% higienizada e ordenada!",
+      failSpeech:
+        "Ainda sobrou e-mail duplicado, inválido ou fora de ordem! Combina .strip().lower(), filtro com '@' e sorted(set(...)).",
+    },
+    briefing:
+      "Implemente limpar_emails(lista) em Python recebendo uma lista de strings. Para cada item: remova espaços extras (.strip()) e converta para minúsculas (.lower()). Mantenha apenas os que contêm '@' e não começam nem terminam com '@'. Retorne uma lista única (sem duplicados) ordenada de A a Z.",
+    acceptanceCriteria: [
+      "Remover espaços e converter todos os e-mails para minúsculas",
+      "Descartar strings inválidas que não contêm '@' (ou só '@')",
+      "Remover duplicados e retornar em ordem alfabética (sorted)",
+    ],
+    hint: "Percorra a lista, limpe com email = item.strip().lower(), cheque '@' in email e adicione em validos; no final retorne sorted(set(validos)).",
+    starterCode: `def limpar_emails(lista):
+    validos = []
+    # TODO: Limpe, valide se contém '@' e retorne lista única ordenada (sorted + set)
+    return validos`,
+    solutionPreviewNote: "Higienização de dados real com Python (set + sorted)!",
+  },
 ];
+
+export function resolveOfficeTrackSlug(
+  track: { slug: string; title: string } | null | undefined
+): OfficeTrackSlug {
+  if (!track) return "fundamentos-de-javascript";
+  if (
+    track.slug === "logica-de-programacao" ||
+    track.slug === "python-do-zero" ||
+    track.slug === "fundamentos-de-javascript"
+  ) {
+    return track.slug;
+  }
+  const lower = `${track.slug} ${track.title}`.toLowerCase();
+  if (lower.includes("python") || lower.includes("django") || lower.includes("pandas")) {
+    return "python-do-zero";
+  }
+  if (lower.includes("logica") || lower.includes("lógica") || lower.includes("algoritm")) {
+    return "logica-de-programacao";
+  }
+  return "fundamentos-de-javascript";
+}
+
+export function getTicketsForTrack(trackSlug: OfficeTrackSlug): OfficeTicket[] {
+  return OFFICE_TICKETS.filter((t) => t.trackSlug === trackSlug);
+}
 
 export function getTicketByCode(code: string): OfficeTicket | undefined {
   return OFFICE_TICKETS.find((t) => t.code === code);
@@ -292,17 +789,23 @@ export function getCareerRank(completedTicketsCount: number): {
 
 export function compileUserFunction(
   code: string,
-  functionName: string
+  functionName: string,
+  language: "javascript" | "python" = "javascript"
 ): { fn: ((...args: unknown[]) => unknown) | null; error: string | null } {
   try {
+    const jsCode = language === "python" ? transpilePythonSubsetToJs(code) : code;
     const factory = new Function(
-      `"use strict";\n${code}\nreturn typeof ${functionName} === "function" ? ${functionName} : null;`
+      `"use strict";\n${jsCode}\nreturn typeof ${functionName} === "function" ? ${functionName} : null;`
     );
     const fn = factory() as ((...args: unknown[]) => unknown) | null;
     if (!fn) {
+      const hintSig =
+        language === "python"
+          ? `def ${functionName}(...):`
+          : `function ${functionName}(...)`;
       return {
         fn: null,
-        error: `Função \`${functionName}\` não encontrada. Mantenha a assinatura \`function ${functionName}(...)\`.`,
+        error: `Função ${functionName} não encontrada. Mantenha a assinatura ${hintSig}.`,
       };
     }
     return { fn, error: null };
@@ -327,7 +830,7 @@ export function runTicketTests(
     return { allPassed: false, compileError: "Chamado não encontrado.", results: [] };
   }
 
-  const { fn, error } = compileUserFunction(code, ticket.functionName);
+  const { fn, error } = compileUserFunction(code, ticket.functionName, ticket.language);
   if (error || !fn) {
     return { allPassed: false, compileError: error, results: [] };
   }
@@ -359,10 +862,7 @@ export function runTicketTests(
     });
     runCase("Filtra apenas itens da categoria 'hardware'", () => {
       const out = fn(sample, "hardware") as Array<{ id: string; category: string }>;
-      const ok =
-        Array.isArray(out) &&
-        out.length === 2 &&
-        out.every((item) => item.category === "hardware");
+      const ok = Array.isArray(out) && out.length === 2 && out.every((item) => item.category === "hardware");
       return { ok, details: ok ? "2 itens de hardware retornados." : `Recebido ${JSON.stringify(out)}` };
     });
     runCase("Retorna lista vazia para categoria sem resultados", () => {
@@ -374,78 +874,50 @@ export function runTicketTests(
     runCase("Adiciona ID quando não está na lista", () => {
       const orig = ["p1"];
       const out = fn(orig, "p2") as string[];
-      const ok =
-        Array.isArray(out) &&
-        out.length === 2 &&
-        out.includes("p1") &&
-        out.includes("p2") &&
-        orig.length === 1;
-      return {
-        ok,
-        details: ok
-          ? "Adicionou 'p2' sem mutar original."
-          : `Esperado ['p1','p2'] sem mutar orig, recebido ${JSON.stringify(out)}`,
-      };
+      const ok = Array.isArray(out) && out.length === 2 && out.includes("p1") && out.includes("p2") && orig.length === 1;
+      return { ok, details: ok ? "Adicionou 'p2' sem mutar original." : `Recebido ${JSON.stringify(out)}` };
     });
     runCase("Remove ID quando já existe na lista", () => {
       const orig = ["p1", "p2"];
       const out = fn(orig, "p1") as string[];
       const ok = Array.isArray(out) && out.length === 1 && out[0] === "p2" && orig.length === 2;
-      return {
-        ok,
-        details: ok
-          ? "Removeu 'p1' sem mutar original."
-          : `Esperado ['p2'], recebido ${JSON.stringify(out)}`,
-      };
+      return { ok, details: ok ? "Removeu 'p1' sem mutar original." : `Recebido ${JSON.stringify(out)}` };
     });
   } else if (ticketCode === "TK-201") {
     runCase("Aplica 10% com 'dev10' (case-insensitive + espaços)", () => {
       const out = fn(200, "  dev10 ");
-      const ok = out === 180;
-      return { ok, details: ok ? "200 -> 180." : `Esperado 180, recebido ${JSON.stringify(out)}` };
+      return { ok: out === 180, details: out === 180 ? "200 -> 180." : `Esperado 180, recebido ${JSON.stringify(out)}` };
     });
     runCase("Aplica 25% com 'EMBER25'", () => {
       const out = fn(100, "EMBER25");
-      const ok = out === 75;
-      return { ok, details: ok ? "100 -> 75." : `Esperado 75, recebido ${JSON.stringify(out)}` };
+      return { ok: out === 75, details: out === 75 ? "100 -> 75." : `Esperado 75, recebido ${JSON.stringify(out)}` };
     });
     runCase("Aplica R$ 15 off com 'FRETE0' respeitando mínimo 0", () => {
-      const outA = fn(50, "FRETE0");
-      const outB = fn(10, "FRETE0");
-      const ok = outA === 35 && outB === 0;
-      return {
-        ok,
-        details: ok
-          ? "50 -> 35 e 10 -> 0."
-          : `Esperado 35 e 0, recebido ${JSON.stringify(outA)} e ${JSON.stringify(outB)}`,
-      };
+      const a = fn(50, "FRETE0");
+      const b = fn(10, "FRETE0");
+      const ok = a === 35 && b === 0;
+      return { ok, details: ok ? "50 -> 35 e 10 -> 0." : `Recebido ${JSON.stringify(a)} e ${JSON.stringify(b)}` };
     });
-    runCase("Ignora cupom inválido mantendo total", () => {
+    runCase("Ignora cupom inválido", () => {
       const out = fn(120, "INVALIDO");
-      const ok = out === 120;
-      return { ok, details: ok ? "120 mantido." : `Esperado 120, recebido ${JSON.stringify(out)}` };
+      return { ok: out === 120, details: out === 120 ? "120 mantido." : `Recebido ${JSON.stringify(out)}` };
     });
   } else if (ticketCode === "TK-202") {
-    const cart = [
+    const base = [
       { id: "a", name: "Café", qty: 1, price: 25 },
       { id: "b", name: "Caneca", qty: 2, price: 40 },
     ];
-    runCase("Incrementa quantidade corretamente sem mutar", () => {
-      const out = fn(cart, "b", 1) as Array<{ id: string; qty: number }>;
-      const bItem = Array.isArray(out) ? out.find((i) => i.id === "b") : null;
-      const ok = bItem?.qty === 3 && cart[1].qty === 2;
-      return {
-        ok,
-        details: ok ? "Caneca foi para qty 3 sem mutar original." : `Recebido ${JSON.stringify(out)}`,
-      };
+    runCase("Incrementa quantidade sem mutar original", () => {
+      const orig = base.map((x) => ({ ...x }));
+      const out = fn(orig, "b", 1) as Array<{ id: string; qty: number }>;
+      const ok = out?.find((i) => i.id === "b")?.qty === 3 && orig[1].qty === 2;
+      return { ok, details: ok ? "Caneca foi para qty 3 sem mutar." : `Recebido ${JSON.stringify(out)}` };
     });
-    runCase("Remove item quando qty chega a 0 ou negativa", () => {
-      const out = fn(cart, "a", -1) as Array<{ id: string; qty: number }>;
+    runCase("Remove item quando qty <= 0", () => {
+      const orig = base.map((x) => ({ ...x }));
+      const out = fn(orig, "a", -1) as Array<{ id: string }>;
       const ok = Array.isArray(out) && out.length === 1 && out[0].id === "b";
-      return {
-        ok,
-        details: ok ? "Item 'a' removido ao zerar." : `Esperado apenas item 'b', recebido ${JSON.stringify(out)}`,
-      };
+      return { ok, details: ok ? "Item 'a' removido ao zerar." : `Recebido ${JSON.stringify(out)}` };
     });
   } else if (ticketCode === "TK-301") {
     const tickets = [
@@ -454,66 +926,171 @@ export function runTicketTests(
       { id: "3", title: "Beta login cache", priority: "P1" },
       { id: "4", title: "Alterar rodapé", priority: "P2" },
     ];
-    runCase("Filtra por query case-insensitive e ordena P1 -> P2 -> P3 + A-Z", () => {
+    runCase("Filtra por query e ordena P1 -> P2 -> P3 + A-Z", () => {
       const out = fn(tickets, "LOGIN") as Array<{ id: string }>;
-      const ids = Array.isArray(out) ? out.map((t) => t.id) : [];
-      const ok = ids.join(",") === "3,2,1";
-      return {
-        ok,
-        details: ok
-          ? "Ordem correta: #3 (P1 Beta), #2 (P1 Corrigir), #1 (P3 Ajustar)."
-          : `Esperado IDs [3,2,1], recebido [${ids.join(",")}]`,
-      };
+      const ids = Array.isArray(out) ? out.map((t) => t.id).join(",") : "";
+      const ok = ids === "3,2,1";
+      return { ok, details: ok ? "Ordem correta [3,2,1]." : `Esperado [3,2,1], recebido [${ids}]` };
     });
-    runCase("Retorna todos ordenados quando query é vazia sem mutar original", () => {
-      const out = fn(tickets, "") as Array<{ id: string }>;
-      const ids = Array.isArray(out) ? out.map((t) => t.id) : [];
-      const ok = ids.join(",") === "3,2,4,1" && tickets[0].id === "1";
-      return {
-        ok,
-        details: ok ? "Todos ordenados sem mutar original." : `Esperado [3,2,4,1], recebido [${ids.join(",")}]`,
-      };
+    runCase("Ordena todos com query vazia sem mutar", () => {
+      const orig = tickets.map((t) => ({ ...t }));
+      const out = fn(orig, "") as Array<{ id: string }>;
+      const ids = Array.isArray(out) ? out.map((t) => t.id).join(",") : "";
+      const ok = ids === "3,2,4,1" && orig[0].id === "1";
+      return { ok, details: ok ? "Ordem [3,2,4,1] sem mutar." : `Recebido [${ids}]` };
     });
   } else if (ticketCode === "TK-302") {
-    runCase("Rejeita senha fraca listando regras faltantes", () => {
+    runCase("Rejeita senha fraca ('abc')", () => {
       const out = fn("abc") as { valid?: boolean; score?: number; missing?: string[] };
-      const ok =
-        out &&
-        out.valid === false &&
-        out.score === 0 &&
-        Array.isArray(out.missing) &&
-        out.missing.length === 4;
-      return {
-        ok,
-        details: ok ? "Score 0 e 4 regras em missing." : `Recebido ${JSON.stringify(out)}`,
-      };
+      const ok = out?.valid === false && out?.score === 0 && out?.missing?.length === 4;
+      return { ok, details: ok ? "Score 0 e 4 regras faltantes." : `Recebido ${JSON.stringify(out)}` };
     });
-    runCase("Calcula score parcial corretamente ('DevLearn9')", () => {
+    runCase("Calcula score parcial ('DevLearn9')", () => {
       const out = fn("DevLearn9") as { valid?: boolean; score?: number; missing?: string[] };
-      const ok =
-        out &&
-        out.valid === false &&
-        out.score === 3 &&
-        Array.isArray(out.missing) &&
-        out.missing.length === 1 &&
-        out.missing[0] === "symbol";
-      return {
-        ok,
-        details: ok ? "Score 3, faltando apenas 'symbol'." : `Recebido ${JSON.stringify(out)}`,
-      };
+      const ok = out?.valid === false && out?.score === 3 && out?.missing?.length === 1 && out?.missing[0] === "symbol";
+      return { ok, details: ok ? "Score 3, faltando apenas 'symbol'." : `Recebido ${JSON.stringify(out)}` };
     });
     runCase("Aprova senha forte ('DevLearn#9')", () => {
       const out = fn("DevLearn#9") as { valid?: boolean; score?: number; missing?: string[] };
-      const ok =
-        out &&
-        out.valid === true &&
-        out.score === 4 &&
-        Array.isArray(out.missing) &&
-        out.missing.length === 0;
-      return {
-        ok,
-        details: ok ? "Senha forte aprovada (score 4/4)." : `Recebido ${JSON.stringify(out)}`,
-      };
+      const ok = out?.valid === true && out?.score === 4 && out?.missing?.length === 0;
+      return { ok, details: ok ? "Senha forte aprovada (4/4)." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "LG-101") {
+    runCase("Aprova média >= 7 ([8, 7, 9])", () => {
+      const out = fn([8, 7, 9]);
+      return { ok: out === "APROVADO", details: out === "APROVADO" ? "Média 8 -> APROVADO." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Recuperação para média entre 5 e 6.9 ([6, 5, 6])", () => {
+      const out = fn([6, 5, 6]);
+      return { ok: out === "RECUPERACAO", details: out === "RECUPERACAO" ? "Média 5.6 -> RECUPERACAO." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Reprova média < 5 ou vazia ([4, 3])", () => {
+      const a = fn([4, 3]);
+      const b = fn([]);
+      const ok = a === "REPROVADO" && b === "REPROVADO";
+      return { ok, details: ok ? "REPROVADO corretamente." : `Recebido ${JSON.stringify(a)} e ${JSON.stringify(b)}` };
+    });
+  } else if (ticketCode === "LG-102") {
+    runCase("Soma apenas os pares de [1, 2, 3, 4, 6]", () => {
+      const out = fn([1, 2, 3, 4, 6]);
+      return { ok: out === 12, details: out === 12 ? "2 + 4 + 6 = 12." : `Esperado 12, recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Retorna 0 quando só há ímpares ([1, 3, 5])", () => {
+      const out = fn([1, 3, 5]);
+      return { ok: out === 0, details: out === 0 ? "0 retornado." : `Esperado 0, recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "LG-201") {
+    runCase("Decompõe R$ 185 no mínimo de cédulas", () => {
+      const out = fn(185) as Record<string, number>;
+      const ok = out?.[100] === 1 && out?.[50] === 1 && out?.[20] === 1 && out?.[10] === 1 && out?.[5] === 1 && Object.keys(out || {}).length === 5;
+      return { ok, details: ok ? "{100:1, 50:1, 20:1, 10:1, 5:1}." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Decompõe R$ 40 em duas notas de 20", () => {
+      const out = fn(40) as Record<string, number>;
+      const ok = out?.[20] === 2 && Object.keys(out || {}).length === 1;
+      return { ok, details: ok ? "{20:2}." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "LG-202") {
+    runCase("Reconhece frase palíndroma ('Ame a ema')", () => {
+      const out = fn("Ame a ema");
+      return { ok: out === true, details: out === true ? "true." : `Esperado true, recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Rejeita não-palíndromo ('DevLearn')", () => {
+      const out = fn("DevLearn");
+      return { ok: out === false, details: out === false ? "false." : `Esperado false, recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "LG-301") {
+    runCase("Encontra duplicados únicos ordenados em [4, 2, 7, 2, 4, 4, 1]", () => {
+      const out = fn([4, 2, 7, 2, 4, 4, 1]);
+      const ok = JSON.stringify(out) === JSON.stringify([2, 4]);
+      return { ok, details: ok ? "[2, 4]." : `Esperado [2, 4], recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Retorna [] quando não há duplicados", () => {
+      const out = fn([1, 2, 3]);
+      const ok = Array.isArray(out) && out.length === 0;
+      return { ok, details: ok ? "[]." : `Esperado [], recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "LG-302") {
+    runCase("Valida expressão balanceada '({[a+b]})'", () => {
+      const out = fn("({[a+b]})");
+      return { ok: out === true, details: out === true ? "true." : `Esperado true, recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Rejeita fechamento cruzado '([)]'", () => {
+      const out = fn("([)]");
+      return { ok: out === false, details: out === false ? "false." : `Esperado false, recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Rejeita parênteses sobrando '(('", () => {
+      const out = fn("((");
+      return { ok: out === false, details: out === false ? "false." : `Esperado false, recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-101") {
+    runCase("Formata '  Ana Maria Silva  ' -> 'ana.silva@devlearn.com'", () => {
+      const out = fn("  Ana Maria Silva  ");
+      return { ok: out === "ana.silva@devlearn.com", details: out === "ana.silva@devlearn.com" ? "ana.silva@devlearn.com." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Funciona com nome único ('Miguel')", () => {
+      const out = fn("Miguel");
+      return { ok: out === "miguel@devlearn.com", details: out === "miguel@devlearn.com" ? "miguel@devlearn.com." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-102") {
+    runCase("Filtra temperaturas >= 30 em [22, 30, 35, 28, 41]", () => {
+      const out = fn([22, 30, 35, 28, 41], 30);
+      const ok = JSON.stringify(out) === JSON.stringify([30, 35, 41]);
+      return { ok, details: ok ? "[30, 35, 41]." : `Esperado [30, 35, 41], recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Retorna [] se nenhuma atingir o limite", () => {
+      const out = fn([18, 20], 25);
+      const ok = Array.isArray(out) && out.length === 0;
+      return { ok, details: ok ? "[]." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-201") {
+    runCase("Agrupa vendas por categoria corretamente", () => {
+      const vendas = [
+        { categoria: "tech", valor: 100 },
+        { categoria: "livros", valor: 45 },
+        { categoria: "tech", valor: 50 },
+      ];
+      const out = fn(vendas) as Record<string, number>;
+      const ok = out?.tech === 150 && out?.livros === 45 && Object.keys(out || {}).length === 2;
+      return { ok, details: ok ? "{'tech': 150, 'livros': 45}." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Retorna {} para lista vazia", () => {
+      const out = fn([]) as Record<string, number>;
+      const ok = out && typeof out === "object" && Object.keys(out).length === 0;
+      return { ok, details: ok ? "{}." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-202") {
+    runCase("Calcula média, máximo e mínimo de [120, 80, 100]", () => {
+      const out = fn([120, 80, 100]) as { media?: number; maximo?: number; minimo?: number };
+      const ok = out?.media === 100 && out?.maximo === 120 && out?.minimo === 80;
+      return { ok, details: ok ? "media 100, max 120, min 80." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Arredonda média para 1 casa ([10, 10, 11])", () => {
+      const out = fn([10, 10, 11]) as { media?: number; maximo?: number; minimo?: number };
+      const ok = out?.media === 10.3 && out?.maximo === 11 && out?.minimo === 10;
+      return { ok, details: ok ? "media 10.3." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Trata lista vazia sem erro", () => {
+      const out = fn([]) as { media?: number; maximo?: number; minimo?: number };
+      const ok = out?.media === 0 && out?.maximo === 0 && out?.minimo === 0;
+      return { ok, details: ok ? "{media:0, maximo:0, minimo:0}." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-301") {
+    runCase("Conta palavras ignorando maiúsculas e espaços extras", () => {
+      const out = fn("  Erro   timeout ERRO api  ") as Record<string, number>;
+      const ok = out?.erro === 2 && out?.timeout === 1 && out?.api === 1 && Object.keys(out || {}).length === 3;
+      return { ok, details: ok ? "{'erro': 2, 'timeout': 1, 'api': 1}." : `Recebido ${JSON.stringify(out)}` };
+    });
+    runCase("Retorna {} para string vazia", () => {
+      const out = fn("   ") as Record<string, number>;
+      const ok = out && typeof out === "object" && Object.keys(out).length === 0;
+      return { ok, details: ok ? "{}." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "PY-302") {
+    runCase("Normaliza, remove inválidos, deduplica e ordena", () => {
+      const out = fn(["  Bia@Dev.com ", "invalido", "ana@dev.com", "bia@dev.com", "@"]) as string[];
+      const ok = JSON.stringify(out) === JSON.stringify(["ana@dev.com", "bia@dev.com"]);
+      return { ok, details: ok ? "['ana@dev.com', 'bia@dev.com']." : `Recebido ${JSON.stringify(out)}` };
     });
   }
 

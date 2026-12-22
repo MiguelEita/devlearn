@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { resolveOfficeTrackSlug } from "@/lib/office-tickets";
 import { OfficeModeClient } from "@/components/OfficeModeClient";
+import { TrackPickerCard } from "@/components/TrackPickerCard";
 
 const COLOR_HEX_MAP: Record<string, string> = {
   ember: "#E05A47",
@@ -21,13 +23,57 @@ async function OfficeContent() {
     redirect("/login");
   }
 
-  const completions = await prisma.ticketCompletion.findMany({
-    where: { userId: user.id },
-    select: { ticketCode: true },
-  });
+  const [activeTrack, completions] = await Promise.all([
+    user.activeTrackId
+      ? prisma.track.findUnique({
+          where: { id: user.activeTrackId },
+          select: { id: true, title: true, slug: true },
+        })
+      : Promise.resolve(null),
+    prisma.ticketCompletion.findMany({
+      where: { userId: user.id },
+      select: { ticketCode: true },
+    }),
+  ]);
+
+  if (!activeTrack) {
+    const tracks = await prisma.track.findMany({
+      orderBy: [{ isAiGenerated: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        slug: true,
+        modules: {
+          select: { _count: { select: { lessons: true } } },
+        },
+      },
+    });
+
+    return (
+      <TrackPickerCard
+        tracks={tracks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          description: t.description,
+          slug: t.slug,
+          lessonsCount: t.modules.reduce((acc, m) => acc + m._count.lessons, 0),
+        }))}
+      />
+    );
+  }
+
+  const officeSlug = resolveOfficeTrackSlug(activeTrack);
 
   return (
     <OfficeModeClient
+      key={activeTrack.id}
+      activeTrack={{
+        id: activeTrack.id,
+        title: activeTrack.title,
+        slug: activeTrack.slug,
+        officeSlug,
+      }}
       initialUser={{
         name: user.name || user.username,
         xp: user.xp,
@@ -67,8 +113,8 @@ export default function OfficePage() {
           Escritório DevLearn Studio
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Receba tickets reais na sua mesa, implemente filtros, botões e regras de negócio no
-          código, teste ao vivo e faça deploy em produção para subir de cargo.
+          Os chamados da sua mesa acompanham a trilha que você está cursando — troque de trilha no
+          Dashboard para mudar o escritório e desbloquear novos desafios.
         </p>
       </section>
 

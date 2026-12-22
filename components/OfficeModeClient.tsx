@@ -24,10 +24,11 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  OFFICE_TICKETS,
   getCareerRank,
+  getTicketsForTrack,
   runTicketTests,
   type OfficeTicket,
+  type OfficeTrackSlug,
   type TicketDifficulty,
   type TicketTestCaseResult,
 } from "@/lib/office-tickets";
@@ -43,6 +44,12 @@ import { PixelNpcSprite } from "@/components/PixelSprites";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 
 interface OfficeModeClientProps {
+  activeTrack: {
+    id: string;
+    title: string;
+    slug: string;
+    officeSlug: OfficeTrackSlug;
+  };
   initialUser: {
     name: string;
     xp: number;
@@ -77,28 +84,32 @@ const DIFF_META: Record<
 };
 
 export function OfficeModeClient({
+  activeTrack,
   initialUser,
   initialCompletedCodes,
 }: OfficeModeClientProps) {
   const router = useRouter();
   const workstationRef = useRef<HTMLDivElement>(null);
 
+  const trackTickets = getTicketsForTrack(activeTrack.officeSlug);
+  const trackTicketCodes = new Set(trackTickets.map((t) => t.code));
+
   const [completedCodes, setCompletedCodes] = useState<Set<string>>(
     () => new Set(initialCompletedCodes)
   );
   const [difficultyFilter, setDifficultyFilter] = useState<"ALL" | TicketDifficulty>("ALL");
 
-  // Seleciona automaticamente o primeiro chamado pendente ao entrar no escritório
+  // Seleciona automaticamente o primeiro chamado pendente da trilha ativa
   const firstOpenTicket =
-    OFFICE_TICKETS.find((t) => !initialCompletedCodes.includes(t.code)) ??
-    OFFICE_TICKETS[0];
+    trackTickets.find((t) => !initialCompletedCodes.includes(t.code)) ??
+    trackTickets[0];
 
   const [activeTicket, setActiveTicket] = useState<OfficeTicket>(firstOpenTicket);
   const [walkTriggerKey, setWalkTriggerKey] = useState(1);
 
   const [codeByTicket, setCodeByTicket] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
-    for (const t of OFFICE_TICKETS) {
+    for (const t of trackTickets) {
       initial[t.code] = t.starterCode;
     }
     return initial;
@@ -140,14 +151,17 @@ export function OfficeModeClient({
   }
 
   const currentCode = codeByTicket[activeTicket.code] ?? activeTicket.starterCode;
-  const career = getCareerRank(completedCodes.size);
+  const completedInTrackCount = Array.from(completedCodes).filter((code) =>
+    trackTicketCodes.has(code)
+  ).length;
+  const career = getCareerRank(completedInTrackCount);
   const isBlocked = lives <= 0;
   const isActiveTicketDone = completedCodes.has(activeTicket.code);
 
   const filteredTickets =
     difficultyFilter === "ALL"
-      ? OFFICE_TICKETS
-      : OFFICE_TICKETS.filter((t) => t.difficulty === difficultyFilter);
+      ? trackTickets
+      : trackTickets.filter((t) => t.difficulty === difficultyFilter);
 
   function selectTicket(ticket: OfficeTicket) {
     setActiveTicket(ticket);
@@ -265,7 +279,7 @@ export function OfficeModeClient({
   }
 
   function handleNextOpenTicket() {
-    const next = OFFICE_TICKETS.find(
+    const next = trackTickets.find(
       (t) => t.code !== activeTicket.code && !completedCodes.has(t.code)
     );
     if (next) {
@@ -276,6 +290,28 @@ export function OfficeModeClient({
 
   return (
     <div className="space-y-6">
+      {/* Faixa da Trilha Ativa no Escritório */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sage/35 bg-[#131915] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded border border-sage/40 bg-sage/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-sage">
+            {activeTrack.officeSlug === "python-do-zero"
+              ? "Python 3 (.py)"
+              : activeTrack.officeSlug === "logica-de-programacao"
+                ? "Lógica & Algoritmos"
+                : "JavaScript (.js)"}
+          </span>
+          <span className="font-semibold text-ink">
+            Escritório da Trilha: {activeTrack.title}
+          </span>
+        </div>
+        <Link
+          href="/"
+          className="font-mono text-[11px] font-semibold text-ember hover:underline"
+        >
+          Trocar de Trilha →
+        </Link>
+      </div>
+
       {/* HUD de Carreira na Empresa */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-surface p-4">
@@ -303,14 +339,14 @@ export function OfficeModeClient({
             <CheckCircle2 className="h-4 w-4 text-sage" />
           </div>
           <p className="mt-1.5 font-mono text-lg font-bold text-ink">
-            {completedCodes.size}/{OFFICE_TICKETS.length}{" "}
+            {completedInTrackCount}/{trackTickets.length}{" "}
             <span className="font-sans text-xs font-normal text-ink-muted">em produção</span>
           </p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
             <div
               className="h-full rounded-full bg-sage transition-all"
               style={{
-                width: `${Math.round((completedCodes.size / OFFICE_TICKETS.length) * 100)}%`,
+                width: `${Math.round((completedInTrackCount / Math.max(1, trackTickets.length)) * 100)}%`,
               }}
             />
           </div>
@@ -429,7 +465,7 @@ export function OfficeModeClient({
                 Fila de Chamados
               </h2>
               <span className="font-mono text-[11px] text-ink-subtle">
-                {OFFICE_TICKETS.length - completedCodes.size} abertos
+                {trackTickets.length - completedInTrackCount} abertos
               </span>
             </div>
 
@@ -721,7 +757,7 @@ export function OfficeModeClient({
                       ? ` Você ganhou +${lastXpEarned} XP (total e semanal).`
                       : " (Chamado já entregue anteriormente.)"}
                   </div>
-                  {completedCodes.size < OFFICE_TICKETS.length && (
+                  {completedInTrackCount < trackTickets.length && (
                     <button
                       type="button"
                       onClick={handleNextOpenTicket}
@@ -743,24 +779,42 @@ export function OfficeModeClient({
             </div>
           )}
 
-          {/* Simulador / Preview Ao Vivo do Sistema da Empresa */}
-          <div className="space-y-2 rounded-xl border border-line bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
-                <Eye className="h-3.5 w-3.5 text-ember" />
-                Simulador ao Vivo da Feature
-              </span>
-              <span className="text-xs text-ink-subtle">
-                {activeTicket.solutionPreviewNote}
-              </span>
+          {/* Simulador / Preview Ao Vivo (para chamados UI JS) ou Guia Rápido (Lógica/Python) */}
+          {activeTicket.code.startsWith("TK-") ? (
+            <div className="space-y-2 rounded-xl border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+                  <Eye className="h-3.5 w-3.5 text-ember" />
+                  Simulador ao Vivo da Feature
+                </span>
+                <span className="text-xs text-ink-subtle">
+                  {activeTicket.solutionPreviewNote}
+                </span>
+              </div>
+              <TicketLivePreview
+                key={activeTicket.code}
+                ticketCode={activeTicket.code}
+                functionName={activeTicket.functionName}
+                code={currentCode}
+              />
             </div>
-            <TicketLivePreview
-              key={activeTicket.code}
-              ticketCode={activeTicket.code}
-              functionName={activeTicket.functionName}
-              code={currentCode}
-            />
-          </div>
+          ) : (
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <div className="flex items-center gap-2 font-mono text-xs font-bold text-ink">
+                <Terminal className="h-3.5 w-3.5 text-sage" />
+                <span>
+                  Ambiente de Validação —{" "}
+                  {activeTicket.language === "python" ? "Python 3" : "Lógica & Algoritmos"}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                {activeTicket.solutionPreviewNote} Clique em{" "}
+                <strong className="text-ink">Testar Localmente</strong> para rodar todos os casos
+                de teste sem gastar vidas, e quando ficar tudo verde faça o{" "}
+                <strong className="text-ember">Deploy</strong>!
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

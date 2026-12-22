@@ -25,6 +25,7 @@ async function CommunityContent({
     await Promise.all([
       searchParams,
       prisma.post.findMany({
+        where: { groupId: null },
         orderBy: { createdAt: "desc" },
         include: {
           author: {

@@ -26,12 +26,25 @@ export async function POST(request: Request) {
       );
     }
 
-    const postExists = await prisma.post.findUnique({
+    const post = await prisma.post.findUnique({
       where: { id: postId },
-      select: { id: true },
+      select: { id: true, groupId: true },
     });
-    if (!postExists) {
+    if (!post) {
       return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    }
+
+    if (post.groupId && !isUserAdmin(user)) {
+      const membership = await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: user.id, groupId: post.groupId } },
+        select: { id: true },
+      });
+      if (!membership) {
+        return NextResponse.json(
+          { error: "Apenas membros deste grupo podem comentar aqui." },
+          { status: 403 }
+        );
+      }
     }
 
     const comment = await prisma.comment.create({
@@ -52,6 +65,9 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/community");
+    if (post.groupId) {
+      revalidatePath(`/community/groups/${post.groupId}`);
+    }
 
     return NextResponse.json({ comment }, { status: 201 });
   } catch (error) {
@@ -75,7 +91,7 @@ export async function DELETE(request: Request) {
 
     const comment = await prisma.comment.findUnique({
       where: { id: commentId },
-      select: { id: true, authorId: true },
+      select: { id: true, authorId: true, post: { select: { groupId: true } } },
     });
     if (!comment) {
       return NextResponse.json({ error: "Comentário não encontrado." }, { status: 404 });
@@ -90,6 +106,9 @@ export async function DELETE(request: Request) {
 
     await prisma.comment.delete({ where: { id: comment.id } });
     revalidatePath("/community");
+    if (comment.post.groupId) {
+      revalidatePath(`/community/groups/${comment.post.groupId}`);
+    }
     revalidatePath("/profile");
     revalidatePath("/admin");
 

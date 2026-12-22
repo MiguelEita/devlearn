@@ -83,7 +83,7 @@ async function PublicProfileContent({
     prisma.friendship.count({ where: { userId: targetUser.id } }),
     prisma.groupMember.count({ where: { userId: targetUser.id } }),
     prisma.post.findMany({
-      where: { authorId: targetUser.id },
+      where: { authorId: targetUser.id, groupId: null },
       orderBy: { createdAt: "desc" },
       take: 25,
       select: {
@@ -96,7 +96,7 @@ async function PublicProfileContent({
       },
     }),
     prisma.comment.findMany({
-      where: { authorId: targetUser.id },
+      where: { authorId: targetUser.id, post: { groupId: null } },
       orderBy: { createdAt: "desc" },
       take: 30,
       select: {

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Flame, Terminal, Zap } from "lucide-react";
 import { getCurrentUser } from "@/lib/current-user";
+import { prisma } from "@/lib/prisma";
 import { DISCORD_INVITE_URL, isUserAdmin } from "@/lib/site-config";
 import { NavLinks } from "@/components/NavLinks";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -108,7 +109,16 @@ async function NavbarRightSection() {
 async function AuthenticatedNavLinks() {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <NavLinks isAdmin={isUserAdmin(user)} />;
+
+  const pendingDuelsCount = await prisma.duel.count({
+    where: {
+      opponentId: user.id,
+      status: { in: ["PENDING", "ACTIVE"] },
+      opponentDoneAt: null,
+    },
+  });
+
+  return <NavLinks isAdmin={isUserAdmin(user)} pendingDuelsCount={pendingDuelsCount} />;
 }
 
 function RightSkeleton() {

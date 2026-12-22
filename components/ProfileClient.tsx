@@ -353,23 +353,32 @@ export function ProfileClient({
     const isAlreadyFriend = friendIds.has(target.id);
     setBusyFriendId(target.id);
     setFriendFeedback(null);
+    setFriendIds((prev) => {
+      const next = new Set(prev);
+      if (isAlreadyFriend) next.delete(target.id);
+      else next.add(target.id);
+      return next;
+    });
     try {
-      const res = await fetch("/api/friends", {
+      const url = isAlreadyFriend
+        ? `/api/friends?friendId=${encodeURIComponent(target.id)}`
+        : "/api/friends";
+      const res = await fetch(url, {
         method: isAlreadyFriend ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId: target.id }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
+        setFriendIds((prev) => {
+          const next = new Set(prev);
+          if (isAlreadyFriend) next.add(target.id);
+          else next.delete(target.id);
+          return next;
+        });
         setFriendFeedback({ type: "error", message: data.error || "Erro ao atualizar amigo." });
         return;
       }
-      setFriendIds((prev) => {
-        const next = new Set(prev);
-        if (isAlreadyFriend) next.delete(target.id);
-        else next.add(target.id);
-        return next;
-      });
       setFriendFeedback({
         type: "success",
         message: isAlreadyFriend
@@ -377,6 +386,14 @@ export function ProfileClient({
           : `@${target.username} adicionado aos seus amigos!`,
       });
       router.refresh();
+    } catch {
+      setFriendIds((prev) => {
+        const next = new Set(prev);
+        if (isAlreadyFriend) next.add(target.id);
+        else next.delete(target.id);
+        return next;
+      });
+      setFriendFeedback({ type: "error", message: "Erro de conexão ao atualizar amigo." });
     } finally {
       setBusyFriendId(null);
     }

@@ -125,22 +125,40 @@ export function GlobalSearch() {
   }, [open, query]);
 
   async function handleToggleFriend(user: SearchUser) {
+    const wasFriend = user.isFriend;
     setBusyUserId(user.id);
+    setResults((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === user.id ? { ...u, isFriend: !wasFriend } : u
+      ),
+    }));
     try {
-      const res = await fetch("/api/friends", {
-        method: user.isFriend ? "DELETE" : "POST",
+      const url = wasFriend
+        ? `/api/friends?friendId=${encodeURIComponent(user.id)}`
+        : "/api/friends";
+      const res = await fetch(url, {
+        method: wasFriend ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId: user.id }),
       });
-      if (res.ok) {
+      if (!res.ok) {
         setResults((prev) => ({
           ...prev,
           users: prev.users.map((u) =>
-            u.id === user.id ? { ...u, isFriend: !u.isFriend } : u
+            u.id === user.id ? { ...u, isFriend: wasFriend } : u
           ),
         }));
-        router.refresh();
+        return;
       }
+      router.refresh();
+    } catch {
+      setResults((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === user.id ? { ...u, isFriend: wasFriend } : u
+        ),
+      }));
     } finally {
       setBusyUserId(null);
     }
@@ -337,7 +355,7 @@ export function GlobalSearch() {
                   {results.groups.map((group) => (
                     <Link
                       key={group.id}
-                      href={`/community?group=${group.id}`}
+                      href={`/community/groups/${group.id}`}
                       onClick={() => setOpen(false)}
                       className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 transition hover:bg-elevated"
                     >

@@ -323,10 +323,10 @@ export function CommunityFeedClient({
       setGroupDesc("");
       setSelectedInitialInvites([]);
       setCreateGroupOpen(false);
-      router.refresh();
       if (data.group?.id) {
-        setActiveGroupId(data.group.id);
+        router.push(`/community/groups/${data.group.id}`);
       }
+      router.refresh();
     } catch {
       setCreateGroupError("Erro de conexão ao criar grupo.");
     } finally {
@@ -402,21 +402,38 @@ export function CommunityFeedClient({
   async function handleToggleFriend(targetUserId: string) {
     const isAlreadyFriend = friendIds.has(targetUserId);
     setFriendBusyId(targetUserId);
+    setFriendIds((prev) => {
+      const next = new Set(prev);
+      if (isAlreadyFriend) next.delete(targetUserId);
+      else next.add(targetUserId);
+      return next;
+    });
     try {
-      const res = await fetch("/api/friends", {
+      const url = isAlreadyFriend
+        ? `/api/friends?friendId=${encodeURIComponent(targetUserId)}`
+        : "/api/friends";
+      const res = await fetch(url, {
         method: isAlreadyFriend ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId: targetUserId }),
       });
-      if (res.ok) {
+      if (!res.ok) {
         setFriendIds((prev) => {
           const next = new Set(prev);
-          if (isAlreadyFriend) next.delete(targetUserId);
-          else next.add(targetUserId);
+          if (isAlreadyFriend) next.add(targetUserId);
+          else next.delete(targetUserId);
           return next;
         });
-        router.refresh();
+        return;
       }
+      router.refresh();
+    } catch {
+      setFriendIds((prev) => {
+        const next = new Set(prev);
+        if (isAlreadyFriend) next.add(targetUserId);
+        else next.delete(targetUserId);
+        return next;
+      });
     } finally {
       setFriendBusyId(null);
     }
@@ -799,15 +816,7 @@ export function CommunityFeedClient({
                       key={group.id}
                       className="rounded-lg border border-line bg-canvas p-3.5 transition hover:border-line-active"
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInviteFeedback(null);
-                          setInviteSearch("");
-                          setActiveGroupId(group.id);
-                        }}
-                        className="w-full text-left"
-                      >
+                      <Link href={`/community/groups/${group.id}`} className="block text-left">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-sm font-bold text-ink hover:text-ember">
                             {group.name}
@@ -822,17 +831,12 @@ export function CommunityFeedClient({
                             {group.description}
                           </p>
                         )}
-                      </button>
+                      </Link>
 
-                      {/* Avatares dos membros */}
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInviteFeedback(null);
-                            setInviteSearch("");
-                            setActiveGroupId(group.id);
-                          }}
+                      {/* Avatares dos membros + Abrir Comunidade Privada */}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href={`/community/groups/${group.id}`}
                           className="flex items-center gap-2 text-left"
                         >
                           <div className="flex -space-x-2">
@@ -854,10 +858,10 @@ export function CommunityFeedClient({
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] font-medium text-ink-muted hover:text-ink">
-                            Membros &amp; convidar
+                          <span className="text-[11px] font-semibold text-ember hover:underline">
+                            {group.isMember ? "Abrir sala privada →" : "Ver grupo →"}
                           </span>
-                        </button>
+                        </Link>
 
                         <button
                           type="button"

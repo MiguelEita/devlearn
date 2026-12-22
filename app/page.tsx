@@ -12,7 +12,11 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { isGoogleOAuthConfigured } from "@/lib/auth";
-import { OFFICE_TICKETS, getCareerRank } from "@/lib/office-tickets";
+import {
+  getCareerRank,
+  getTicketsForTrack,
+  resolveOfficeTrackSlug,
+} from "@/lib/office-tickets";
 import { GenerateTrackModal } from "@/components/GenerateTrackModal";
 import {
   TracksExplorer,
@@ -83,8 +87,22 @@ async function DashboardContent({
   ]);
 
   const completedLessonIds = new Set(progressList.map((p) => p.lessonId));
-  const openTicketsCount = Math.max(0, OFFICE_TICKETS.length - ticketCompletions.length);
-  const career = getCareerRank(ticketCompletions.length);
+  const activeTrackRow = user.activeTrackId
+    ? rawTracks.find((t) => t.id === user.activeTrackId) ?? null
+    : null;
+  const activeOfficeTickets = activeTrackRow
+    ? getTicketsForTrack(resolveOfficeTrackSlug(activeTrackRow))
+    : [];
+  const completedTicketSet = new Set(ticketCompletions.map((c) => c.ticketCode));
+  const completedInActiveOffice = activeOfficeTickets.filter((t) =>
+    completedTicketSet.has(t.code)
+  ).length;
+  const openTicketsCount = activeTrackRow
+    ? Math.max(0, activeOfficeTickets.length - completedInActiveOffice)
+    : 6;
+  const career = getCareerRank(
+    activeTrackRow ? completedInActiveOffice : ticketCompletions.length
+  );
   const shirtHex = COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A";
 
   const tracks: DashboardTrackItem[] = rawTracks.map((track) => ({
@@ -215,7 +233,7 @@ async function DashboardContent({
           <p className="mt-2 text-2xl font-bold tracking-tight text-ink">
             {completedCount}/{totalLessons}{" "}
             <span className="text-sm font-normal text-ink-muted">
-              lições • {ticketCompletions.length}/{OFFICE_TICKETS.length} tickets
+              lições • {ticketCompletions.length} tickets entregues
             </span>
           </p>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
@@ -263,7 +281,7 @@ async function DashboardContent({
           </p>
         </div>
       ) : (
-        <TracksExplorer tracks={tracks} />
+        <TracksExplorer tracks={tracks} activeTrackId={user.activeTrackId ?? null} />
       )}
     </div>
   );

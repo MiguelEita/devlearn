@@ -60,19 +60,42 @@ export function LeaderboardClient({
     message: string;
   } | null>(null);
 
+  // Estado local otimista para evitar flicker (Seguir -> Seguir -> Seguindo) e atualizar remoção na hora
+  const propFriendKey = players
+    .filter((p) => p.isFriend)
+    .map((p) => p.id)
+    .sort()
+    .join(",");
+  const [friendIds, setFriendIds] = useState<Set<string>>(
+    () => new Set(players.filter((p) => p.isFriend).map((p) => p.id))
+  );
+  const [prevPropFriendKey, setPrevPropFriendKey] = useState(propFriendKey);
+  if (prevPropFriendKey !== propFriendKey) {
+    setPrevPropFriendKey(propFriendKey);
+    setFriendIds(new Set(players.filter((p) => p.isFriend).map((p) => p.id)));
+  }
+
   useLayoutEffect(() => {
     return () => {
       setFeedback(null);
     };
   }, []);
 
-  const currentUser = players.find((p) => p.id === currentUserId) ?? players[0];
+  const resolvedPlayers = players.map((p) => ({
+    ...p,
+    isFriend: friendIds.has(p.id),
+  }));
+
+  const currentUser =
+    resolvedPlayers.find((p) => p.id === currentUserId) ?? resolvedPlayers[0];
   const league = getWeeklyLeague(currentUser?.weeklyXp ?? 0);
 
-  const friendPlayers = players.filter((p) => p.isFriend || p.isCurrentUser);
-  const nonFriendSuggestions = players.filter((p) => !p.isFriend && !p.isCurrentUser);
+  const friendPlayers = resolvedPlayers.filter((p) => p.isFriend || p.isCurrentUser);
+  const nonFriendSuggestions = resolvedPlayers.filter(
+    (p) => !p.isFriend && !p.isCurrentUser
+  );
 
-  const baseDisplayed = tab === "weekly" ? players : friendPlayers;
+  const baseDisplayed = tab === "weekly" ? resolvedPlayers : friendPlayers;
   const fq = filterSearch.trim().toLowerCase().replace(/^@+/, "");
   const displayedPlayers = fq
     ? baseDisplayed.filter(
@@ -108,7 +131,7 @@ export function LeaderboardClient({
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
-        friend?: { username: string };
+        friend?: { id: string; username: string };
       };
       if (!res.ok) {
         setFeedback({
@@ -116,6 +139,9 @@ export function LeaderboardClient({
           message: data.error || "Não foi possível adicionar amigo.",
         });
         return;
+      }
+      if (data.friend?.id) {
+        setFriendIds((prev) => new Set(prev).add(data.friend!.id));
       }
       setFriendUsername("");
       setFeedback({
@@ -131,27 +157,53 @@ export function LeaderboardClient({
   }
 
   async function handleToggleFriend(player: RankedPlayer) {
+    const wasFriend = friendIds.has(player.id);
     setBusyFriendId(player.id);
     setFeedback(null);
+
+    // Atualização otimista imediata (zero flicker!)
+    setFriendIds((prev) => {
+      const next = new Set(prev);
+      if (wasFriend) next.delete(player.id);
+      else next.add(player.id);
+      return next;
+    });
+
     try {
-      const res = await fetch("/api/friends", {
-        method: player.isFriend ? "DELETE" : "POST",
+      const url = wasFriend
+        ? `/api/friends?friendId=${encodeURIComponent(player.id)}`
+        : "/api/friends";
+      const res = await fetch(url, {
+        method: wasFriend ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId: player.id }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
+        // Reverte caso o servidor rejeite
+        setFriendIds((prev) => {
+          const next = new Set(prev);
+          if (wasFriend) next.add(player.id);
+          else next.delete(player.id);
+          return next;
+        });
         setFeedback({ type: "error", message: data.error || "Erro ao atualizar amizade." });
         return;
       }
       setFeedback({
         type: "success",
-        message: player.isFriend
+        message: wasFriend
           ? `@${player.username} foi removido dos seus amigos.`
           : `@${player.username} adicionado aos seus amigos!`,
       });
       router.refresh();
     } catch {
+      setFriendIds((prev) => {
+        const next = new Set(prev);
+        if (wasFriend) next.add(player.id);
+        else next.delete(player.id);
+        return next;
+      });
       setFeedback({ type: "error", message: "Erro de conexão ao atualizar amizade." });
     } finally {
       setBusyFriendId(null);
@@ -471,33 +523,43 @@ export function LeaderboardClient({
                       </Link>
                     </div>
 
-                    {/* Direita: Botão Seguir / Amigo */}
-                    <div className="shrink-0">
+                    {/* Direita: Desafiar X1 + Botão Seguir / Seguindo */}
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {!player.isCurrentUser ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleToggleFriend(player)}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                            player.isFriend
-                              ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
-                              : "border-line-active bg-canvas text-ink hover:border-ember hover:bg-ember hover:text-[#100F0E]"
-                          }`}
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : player.isFriend ? (
-                            <>
-                              <Check className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Seguindo</span>
-                            </>
-                          ) : (
-                            <>
-                              <UserPlus className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Seguir</span>
-                            </>
-                          )}
-                        </button>
+                        <>
+                          <Link
+                            href={`/duels?challenge=${player.id}`}
+                            title={`Desafiar @${player.username} no X1`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-ochre/35 bg-ochre/10 px-2 py-1.5 font-mono text-[11px] font-bold text-ochre transition hover:bg-ochre hover:text-[#100F0E]"
+                          >
+                            <Swords className="h-3.5 w-3.5" />
+                            <span className="hidden md:inline">X1</span>
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleFriend(player)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                              player.isFriend
+                                ? "border-sage/35 bg-sage/10 text-sage hover:border-ember/40 hover:bg-ember/10 hover:text-ember"
+                                : "border-line-active bg-canvas text-ink hover:border-ember hover:bg-ember hover:text-[#100F0E]"
+                            }`}
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : player.isFriend ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Seguindo</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Seguir</span>
+                              </>
+                            )}
+                          </button>
+                        </>
                       ) : (
                         <Link
                           href="/profile"
@@ -669,15 +731,30 @@ export function LeaderboardClient({
                           </p>
                         </div>
                       </Link>
-                      <button
-                        type="button"
-                        disabled={busyFriendId === friend.id}
-                        onClick={() => handleToggleFriend(friend)}
-                        title="Remover amigo"
-                        className="rounded-md p-1.5 text-ink-subtle transition hover:bg-ember/15 hover:text-ember"
-                      >
-                        <UserMinus className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Link
+                          href={`/duels?challenge=${friend.id}`}
+                          title={`Desafiar @${friend.username} no X1`}
+                          className="inline-flex items-center gap-1 rounded-md border border-ochre/35 bg-ochre/10 px-2 py-1 font-mono text-[10px] font-bold text-ochre transition hover:bg-ochre hover:text-[#100F0E]"
+                        >
+                          <Swords className="h-3 w-3" />
+                          <span>X1</span>
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={busyFriendId === friend.id}
+                          onClick={() => handleToggleFriend(friend)}
+                          title="Deixar de seguir / Remover amigo"
+                          aria-label={`Remover ${friend.name || friend.username}`}
+                          className="rounded-md p-1.5 text-ink-subtle transition hover:bg-ember/15 hover:text-ember disabled:opacity-50"
+                        >
+                          {busyFriendId === friend.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UserMinus className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   ))}
               </div>

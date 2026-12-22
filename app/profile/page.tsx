@@ -77,7 +77,7 @@ async function ProfileContent() {
       where: { userId: user.id },
     }),
     prisma.post.findMany({
-      where: { authorId: user.id },
+      where: { authorId: user.id, groupId: null },
       orderBy: { createdAt: "desc" },
       take: 30,
       select: {
@@ -90,7 +90,7 @@ async function ProfileContent() {
       },
     }),
     prisma.comment.findMany({
-      where: { authorId: user.id },
+      where: { authorId: user.id, post: { groupId: null } },
       orderBy: { createdAt: "desc" },
       take: 30,
       select: {

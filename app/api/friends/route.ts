@@ -128,11 +128,14 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
+    const url = new URL(request.url);
+    const queryFriendId = (url.searchParams.get("friendId") ?? "").trim();
     const body = (await request.json().catch(() => null)) as {
       friendId?: unknown;
     } | null;
 
-    const friendId = typeof body?.friendId === "string" ? body.friendId.trim() : "";
+    const friendId =
+      queryFriendId || (typeof body?.friendId === "string" ? body.friendId.trim() : "");
     if (!friendId) {
       return NextResponse.json({ error: "Informe o friendId." }, { status: 400 });
     }
@@ -149,6 +152,7 @@ export async function DELETE(request: Request) {
     revalidatePath("/leaderboard");
     revalidatePath("/profile");
     revalidatePath("/community");
+    revalidatePath("/duels");
 
     return NextResponse.json({ removed: true });
   } catch (error) {

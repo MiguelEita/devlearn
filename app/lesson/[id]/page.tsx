@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ArrowLeft, Lock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
 import { parseLessonContent, toPublicLessonContent } from "@/lib/lesson-content";
@@ -42,6 +44,45 @@ async function LessonLoader({
 
   if (!lesson) {
     notFound();
+  }
+
+  // Limite de 1 trilha por vez: bloqueia lições de outra trilha enquanto houver uma ativa
+  if (user.activeTrackId && user.activeTrackId !== lesson.module.track.id) {
+    const activeTrack = await prisma.track.findUnique({
+      where: { id: user.activeTrackId },
+      select: { title: true },
+    });
+    return (
+      <div className="mx-auto max-w-xl rounded-xl border border-line-active bg-surface p-8 text-center space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-ember/40 bg-ember/15 text-ember">
+          <Lock className="h-5 w-5" />
+        </div>
+        <h1 className="text-xl font-bold text-ink">Você já está cursando outra trilha</h1>
+        <p className="text-sm text-ink-muted">
+          Sua trilha ativa atual é{" "}
+          <strong className="text-ink">{activeTrack?.title ?? "outra trilha"}</strong>. Para iniciar{" "}
+          <strong className="text-ink">{lesson.module.track.title}</strong>, saia da trilha atual no
+          Dashboard (todo o seu XP e progresso ficam salvos!).
+        </p>
+        <div className="pt-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] hover:bg-ember-hover"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Voltar às Trilhas</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Se ainda não tinha trilha ativa, ativa automaticamente a trilha desta lição
+  if (!user.activeTrackId) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { activeTrackId: lesson.module.track.id },
+    });
   }
 
   const progress = user
