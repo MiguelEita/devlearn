@@ -61,8 +61,7 @@ export function GlobalSearch() {
   });
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Fecha o popover ao navegar/ocultar via <Activity>
   useLayoutEffect(() => {
@@ -78,11 +77,7 @@ export function GlobalSearch() {
         setOpen(true);
         setLoading(true);
         setTimeout(() => {
-          if (window.innerWidth < 768) {
-            mobileInputRef.current?.focus();
-          } else {
-            inputRef.current?.focus();
-          }
+          searchInputRef.current?.focus();
         }, 20);
       } else if (e.key === "Escape") {
         setOpen(false);
@@ -168,9 +163,7 @@ export function GlobalSearch() {
     setOpen(true);
     setLoading(true);
     setTimeout(() => {
-      if (window.innerWidth < 768) {
-        mobileInputRef.current?.focus();
-      }
+      searchInputRef.current?.focus();
     }, 20);
   }
 
@@ -181,61 +174,31 @@ export function GlobalSearch() {
 
   return (
     <div ref={containerRef} className="relative">
-      {/* Botão compacto em mobile (< md) para evitar overflow horizontal na Navbar */}
+      {/* Botão compacto em todas as telas (evita sobreposição na Navbar) */}
       <button
         type="button"
         onClick={openSearch}
         aria-label="Pesquisar pessoas, grupos e trilhas"
-        title="Buscar (Ctrl+K)"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted transition hover:border-line-active hover:text-ink md:hidden"
+        title="Buscar pessoas, grupos e trilhas (Ctrl+K)"
+        className={`flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs transition ${
+          open
+            ? "border-ember bg-elevated text-ink"
+            : "border-line bg-surface text-ink-muted hover:border-line-active hover:text-ink"
+        }`}
       >
-        <Search className="h-3.5 w-3.5" />
+        <Search className="h-3.5 w-3.5 shrink-0" />
+        <kbd className="hidden rounded border border-line bg-elevated px-1 py-0.5 font-mono text-[10px] leading-none text-ink-subtle 2xl:inline">
+          Ctrl K
+        </kbd>
       </button>
 
-      {/* Input inline em desktop (md+) */}
-      <div className="relative hidden items-center md:flex">
-        <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-subtle" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onFocus={openSearch}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setLoading(true);
-            if (!open) setOpen(true);
-          }}
-          placeholder="Buscar pessoas, grupos..."
-          aria-label="Pesquisar pessoas, grupos e trilhas"
-          className="h-9 w-48 rounded-lg border border-line bg-surface pl-8 pr-14 text-xs text-ink placeholder-ink-subtle outline-none transition focus:w-64 focus:border-line-active focus:bg-elevated"
-        />
-        {query ? (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setLoading(true);
-              inputRef.current?.focus();
-            }}
-            aria-label="Limpar busca"
-            className="absolute right-2.5 text-ink-subtle hover:text-ink"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        ) : (
-          <kbd className="pointer-events-none absolute right-2 rounded border border-line bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle">
-            Ctrl K
-          </kbd>
-        )}
-      </div>
-
       {open && (
-        <div className="fixed inset-x-3 top-16 z-50 mx-auto max-w-[420px] overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl md:absolute md:inset-x-auto md:right-0 md:top-11 md:mx-0 md:w-[420px]">
-          {/* Campo de busca mobile dentro do painel */}
-          <div className="flex items-center gap-2 border-b border-line bg-canvas px-3 py-2.5 md:hidden">
+        <div className="fixed inset-x-3 top-16 z-50 mx-auto max-w-[420px] overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl md:absolute md:inset-x-auto md:right-0 md:top-10 md:mx-0 md:w-[420px]">
+          {/* Campo de busca dentro do painel */}
+          <div className="flex items-center gap-2 border-b border-line bg-canvas px-3 py-2.5">
             <Search className="h-4 w-4 shrink-0 text-ink-subtle" />
             <input
-              ref={mobileInputRef}
+              ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => {
@@ -245,14 +208,29 @@ export function GlobalSearch() {
               placeholder="Buscar pessoas, grupos ou trilhas..."
               className="w-full bg-transparent text-xs text-ink placeholder-ink-subtle outline-none"
             />
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Fechar busca"
-              className="rounded p-1 text-ink-subtle hover:text-ink"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setLoading(true);
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Limpar busca"
+                className="rounded p-1 text-ink-subtle hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Fechar busca"
+                className="rounded p-1 text-ink-subtle hover:text-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2 text-[11px] font-medium text-ink-subtle">

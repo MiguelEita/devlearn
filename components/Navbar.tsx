@@ -51,7 +51,7 @@ async function NavbarRightSection() {
   });
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2">
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
       <GlobalSearch />
 
       <NotificationBell initialUnreadCount={unreadNotifications} />
@@ -104,7 +104,7 @@ async function NavbarRightSection() {
             avatarIcon={user.avatarIcon}
             size="sm"
           />
-          <span className="max-w-[84px] truncate text-xs font-medium text-ink">
+          <span className="hidden max-w-[84px] truncate text-xs font-medium text-ink xl:inline">
             {user.name || user.username}
           </span>
         </Link>
