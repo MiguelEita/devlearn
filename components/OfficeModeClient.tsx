@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -819,14 +820,19 @@ export function OfficeModeClient({
       </div>
 
       {/* Tela de Derrota / Demissão (5/5 Strikes — 0 Vidas) */}
-      {defeatModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="office-defeat-title"
-        >
-          <div className="animate-bubble-pop relative w-full max-w-lg overflow-hidden rounded-2xl border-2 border-ember/70 bg-[#161211] shadow-2xl">
+      {defeatModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="office-defeat-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDefeatModal(null);
+            }}
+          >
+            <div className="animate-bubble-pop relative my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border-2 border-ember/70 bg-[#161211] shadow-2xl">
             <button
               type="button"
               onClick={() => setDefeatModal(null)}
@@ -918,7 +924,8 @@ export function OfficeModeClient({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

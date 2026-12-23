@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -203,19 +204,21 @@ export function GenerateTrackModal() {
         <span>Criar Trilha (PDF / Tema)</span>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ai-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !loading && !extracting) {
-              setOpen(false);
-            }
-          }}
-        >
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ai-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !loading && !extracting) {
+                setOpen(false);
+              }
+            }}
+          >
+            <div className="relative my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => !loading && !extracting && setOpen(false)}
@@ -427,7 +430,8 @@ export function GenerateTrackModal() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
