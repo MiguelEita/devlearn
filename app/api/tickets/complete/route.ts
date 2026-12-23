@@ -129,6 +129,13 @@ export async function POST(request: Request) {
         const newlyCompleted = inserted.count === 1;
         const alreadyCompleted = !newlyCompleted;
         const xpEarned = newlyCompleted ? ticket.xpReward : 0;
+        const coinsEarned = newlyCompleted
+          ? ticket.difficulty === "SENIOR"
+            ? 60
+            : ticket.difficulty === "PLENO"
+              ? 45
+              : 30
+          : 0;
         const newCount = newlyCompleted ? prevCount + 1 : prevCount;
         const careerAfter = getCareerRank(newCount);
         const promotedTo =
@@ -141,6 +148,7 @@ export async function POST(request: Request) {
             data: {
               xp: { increment: xpEarned },
               weeklyXp: { increment: xpEarned },
+              coins: { increment: coinsEarned },
               streak: nextStreak,
             },
           });

@@ -68,6 +68,9 @@ const TRACK_OPTIONS = [
   { slug: "logica-de-programacao", label: "Lógica de Programação" },
   { slug: "python-do-zero", label: "Python do Zero" },
   { slug: "fundamentos-de-javascript", label: "JavaScript Moderno" },
+  { slug: "html-e-css-na-pratica", label: "HTML & CSS na Prática" },
+  { slug: "git-e-github-essencial", label: "Git & GitHub Essencial" },
+  { slug: "sql-e-banco-de-dados", label: "SQL & Banco de Dados" },
 ];
 
 const TRACK_LABELS: Record<string, string> = {
@@ -75,6 +78,9 @@ const TRACK_LABELS: Record<string, string> = {
   "logica-de-programacao": "Lógica",
   "python-do-zero": "Python",
   "fundamentos-de-javascript": "JavaScript",
+  "html-e-css-na-pratica": "HTML & CSS",
+  "git-e-github-essencial": "Git & GitHub",
+  "sql-e-banco-de-dados": "SQL",
 };
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];

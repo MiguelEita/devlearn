@@ -60,6 +60,7 @@ export interface ProfileUserData {
   instagramUrl: string | null;
   avatarColor: string;
   avatarIcon: string;
+  equippedFrame?: string | null;
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -78,6 +79,7 @@ export interface SwitchableProfile {
   avatarUrl: string | null;
   avatarColor: string;
   avatarIcon: string;
+  equippedFrame?: string | null;
   xp: number;
   weeklyXp: number;
   streak: number;

@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { PwaRegistrar } from "@/components/PwaRegistrar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,17 +15,27 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#100F0E",
+};
+
 export const metadata: Metadata = {
   title: {
     default: "DevLearn — Aprenda Programação na Prática",
     template: "%s | DevLearn",
   },
   description:
-    "Aprenda Lógica, Python e JavaScript com didática passo a passo, resolva chamados reais no Modo Escritório 2D pixel art, dispute o ranking semanal e estude em grupos.",
+    "Aprenda Lógica, Python, JavaScript, HTML/CSS, Git e SQL com didática passo a passo, Modo Escritório 2D, Arena X1 e Comunidade Dev.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "DevLearn",
+  },
   openGraph: {
     title: "DevLearn — Plataforma Gamificada de Programação",
     description:
-      "Trilhas didáticas de Lógica, Python e JavaScript + Modo Escritório 2D com chamados de empresa e comunidade dev.",
+      "Trilhas didáticas + Modo Escritório 2D com chamados de empresa, Arena X1, Playground e comunidade dev.",
     type: "website",
     locale: "pt_BR",
     siteName: "DevLearn",
@@ -33,7 +44,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "DevLearn — Aprenda Programação na Prática",
     description:
-      "Resolva chamados reais em um estúdio 2D pixel art e domine Lógica, Python e JavaScript.",
+      "Resolva chamados reais em um estúdio 2D pixel art e domine programação na prática.",
   },
 };
 
@@ -49,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <Footer />
+        <PwaRegistrar />
       </body>
     </html>
   );

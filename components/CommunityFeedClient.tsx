@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CommentActionsBar, PostLikeButton } from "@/components/PostReactionsBar";
 
 export interface CommunityMemberUser {
   id: string;
@@ -39,6 +40,9 @@ export interface CommunityCommentItem {
   id: string;
   content: string;
   createdAt: string;
+  isSolution?: boolean;
+  likesCount?: number;
+  likedByMe?: boolean;
   author: {
     id: string;
     name: string | null;
@@ -52,6 +56,8 @@ export interface CommunityPostItem {
   codeSnippet: string | null;
   language: string | null;
   createdAt: string;
+  likesCount?: number;
+  likedByMe?: boolean;
   author: {
     id: string;
     name: string | null;
@@ -59,6 +65,7 @@ export interface CommunityPostItem {
     avatarUrl?: string | null;
     avatarColor?: string | null;
     avatarIcon?: string | null;
+    equippedFrame?: string | null;
     xp: number;
     streak: number;
   };
@@ -701,14 +708,21 @@ export function CommunityFeedClient({
                       <CodeBlock code={post.codeSnippet} language={post.language} />
                     )}
 
-                    {/* Comentários */}
+                    {/* Reações & Comentários */}
                     <div className="space-y-3 border-t border-line pt-4">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-                        <MessageSquare className="h-3.5 w-3.5 text-ink-subtle" />
-                        <span>
-                          {post.comments.length}{" "}
-                          {post.comments.length === 1 ? "comentário" : "comentários"}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <PostLikeButton
+                          postId={post.id}
+                          initialCount={post.likesCount ?? 0}
+                          initialLiked={Boolean(post.likedByMe)}
+                        />
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                          <MessageSquare className="h-3.5 w-3.5 text-ink-subtle" />
+                          <span>
+                            {post.comments.length}{" "}
+                            {post.comments.length === 1 ? "comentário" : "comentários"}
+                          </span>
+                        </div>
                       </div>
 
                       {post.comments.length > 0 && (
@@ -716,12 +730,18 @@ export function CommunityFeedClient({
                           {post.comments.map((comment) => {
                             const canDeleteComment =
                               comment.author.id === currentUserId || isAdmin;
+                            const canMarkSolution =
+                              post.author.id === currentUserId || Boolean(isAdmin);
                             return (
                               <div
                                 key={comment.id}
-                                className="rounded-lg border border-line bg-canvas px-3.5 py-2.5"
+                                className={`rounded-lg border px-3.5 py-2.5 ${
+                                  comment.isSolution
+                                    ? "border-sage/50 bg-[#131B16]"
+                                    : "border-line bg-canvas"
+                                }`}
                               >
-                                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                                <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs">
                                   <Link
                                     href={`/u/${comment.author.username}`}
                                     className="font-semibold text-ink transition hover:text-ember"
@@ -750,6 +770,13 @@ export function CommunityFeedClient({
                                   </div>
                                 </div>
                                 <p className="text-sm text-ink-muted">{comment.content}</p>
+                                <CommentActionsBar
+                                  commentId={comment.id}
+                                  initialLikesCount={comment.likesCount ?? 0}
+                                  initialLiked={Boolean(comment.likedByMe)}
+                                  initialIsSolution={Boolean(comment.isSolution)}
+                                  canMarkSolution={canMarkSolution}
+                                />
                               </div>
                             );
                           })}

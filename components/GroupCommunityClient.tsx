@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CommentActionsBar, PostLikeButton } from "@/components/PostReactionsBar";
 import type {
   CommunityMemberUser,
   CommunityPostItem,
@@ -479,17 +480,33 @@ export function GroupCommunityClient({
                     )}
 
                     <div className="space-y-3 border-t border-line pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <PostLikeButton
+                          postId={post.id}
+                          initialCount={post.likesCount ?? 0}
+                          initialLiked={Boolean(post.likedByMe)}
+                        />
+                        <span className="text-xs text-ink-muted">
+                          {post.comments.length}{" "}
+                          {post.comments.length === 1 ? "comentário" : "comentários"}
+                        </span>
+                      </div>
+
                       {post.comments.length > 0 && (
                         <div className="space-y-2">
                           {post.comments.map((comment) => (
                             <div
                               key={comment.id}
-                              className="rounded-lg border border-line bg-canvas px-3.5 py-2.5"
+                              className={`rounded-lg border px-3.5 py-2.5 ${
+                                comment.isSolution
+                                  ? "border-sage/50 bg-[#131B16]"
+                                  : "border-line bg-canvas"
+                              }`}
                             >
-                              <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <Link
                                   href={`/u/${comment.author.username}`}
-                                  className="font-semibold text-ink hover:text-ember"
+                                  className="min-w-0 truncate font-semibold text-ink hover:text-ember"
                                 >
                                   {comment.author.name || comment.author.username}{" "}
                                   <span className="font-mono font-normal text-ink-subtle">
@@ -513,6 +530,13 @@ export function GroupCommunityClient({
                                 </div>
                               </div>
                               <p className="text-sm text-ink-muted">{comment.content}</p>
+                              <CommentActionsBar
+                                commentId={comment.id}
+                                initialLikesCount={comment.likesCount ?? 0}
+                                initialLiked={Boolean(comment.likedByMe)}
+                                initialIsSolution={Boolean(comment.isSolution)}
+                                canMarkSolution={post.author.id === currentUserId || isAdmin}
+                              />
                             </div>
                           ))}
                         </div>

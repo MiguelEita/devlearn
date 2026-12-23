@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveOfficeTrackSlug } from "@/lib/office-tickets";
+import { parseEquippedDeskItems } from "@/lib/shop-catalog";
 import { OfficeModeClient } from "@/components/OfficeModeClient";
 import { TrackPickerCard } from "@/components/TrackPickerCard";
 
@@ -84,6 +85,7 @@ async function OfficeContent() {
         lives: user.lives,
         maxLives: user.maxLives,
         avatarColorHex: COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A",
+        deskItems: parseEquippedDeskItems(user.equippedDeskItems),
       }}
       initialCompletedCodes={completions.map((c) => c.ticketCode)}
     />

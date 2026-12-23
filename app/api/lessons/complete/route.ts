@@ -129,11 +129,16 @@ export async function POST(request: Request) {
 
         if (newlyCompleted) {
           const nextStreak = await calculateUserStreak(tx, user.id, [], now);
+          await tx.userMistake.updateMany({
+            where: { userId: user.id, lessonId: lesson.id, resolved: false },
+            data: { resolved: true, resolvedAt: now },
+          });
           const updatedUser = await tx.user.update({
             where: { id: user.id },
             data: {
               xp: { increment: xpEarned },
               weeklyXp: { increment: xpEarned },
+              coins: { increment: 15 },
               streak: nextStreak,
             },
           });
@@ -164,18 +169,34 @@ export async function POST(request: Request) {
       });
     }
 
-    // Resposta incorreta -> desconta 1 vida atomicamente (sem ficar negativa)
+    // Resposta incorreta -> desconta 1 vida atomicamente e salva no Caderno de Erros
     const shouldResetTimer = user.lives === user.maxLives;
-    await prisma.user.updateMany({
-      where: {
-        id: user.id,
-        lives: { gt: 0 },
-      },
-      data: {
-        lives: { decrement: 1 },
-        ...(shouldResetTimer ? { lastLifeRest: new Date() } : {}),
-      },
-    });
+    await Promise.all([
+      prisma.user.updateMany({
+        where: {
+          id: user.id,
+          lives: { gt: 0 },
+        },
+        data: {
+          lives: { decrement: 1 },
+          ...(shouldResetTimer ? { lastLifeRest: new Date() } : {}),
+        },
+      }),
+      prisma.userMistake.upsert({
+        where: { userId_lessonId: { userId: user.id, lessonId: lesson.id } },
+        update: {
+          wrongCount: { increment: 1 },
+          resolved: false,
+          lastWrongAt: new Date(),
+        },
+        create: {
+          userId: user.id,
+          lessonId: lesson.id,
+          wrongCount: 1,
+          resolved: false,
+        },
+      }),
+    ]);
 
     const updatedUser = (await prisma.user.findUnique({ where: { id: user.id } })) ?? user;
 

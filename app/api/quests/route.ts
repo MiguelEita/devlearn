@@ -85,8 +85,9 @@ export async function POST(request: Request) {
         data: {
           xp: { increment: targetQuest.xpReward },
           weeklyXp: { increment: targetQuest.xpReward },
+          coins: { increment: 20 },
         },
-        select: { xp: true, weeklyXp: true },
+        select: { xp: true, weeklyXp: true, coins: true },
       });
 
       return {

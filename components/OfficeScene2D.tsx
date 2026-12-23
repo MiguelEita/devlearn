@@ -13,6 +13,7 @@ interface OfficeScene2DProps {
   ticket: OfficeTicket;
   playerName: string;
   playerColorHex: string;
+  deskItems?: string[];
   missionState: "idle" | "working" | "success" | "failed";
   customSpeech?: string | null;
   lastXpEarned?: number | null;
@@ -66,6 +67,7 @@ export function OfficeScene2D({
   ticket,
   playerName,
   playerColorHex,
+  deskItems = [],
   missionState,
   customSpeech,
   lastXpEarned,
@@ -217,7 +219,7 @@ export function OfficeScene2D({
           <span className="mb-0.5 rounded border border-line-active bg-canvas/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
             {playerName} (Você)
           </span>
-          <PixelPlayerDesk shirtColor={playerColorHex} size={108} />
+          <PixelPlayerDesk shirtColor={playerColorHex} size={108} deskItems={deskItems} />
         </div>
 
         {/* Personagem 2D Pixelizado do Chefe/Cliente andando até a Mesa */}

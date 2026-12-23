@@ -219,6 +219,7 @@ async function ProfileContent() {
     instagramUrl: user.instagramUrl,
     avatarColor: user.avatarColor,
     avatarIcon: user.avatarIcon,
+    equippedFrame: user.equippedFrame,
     xp: user.xp,
     weeklyXp: user.weeklyXp,
     streak: user.streak,

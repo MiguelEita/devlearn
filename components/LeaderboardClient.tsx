@@ -31,6 +31,7 @@ export interface RankedPlayer {
   avatarUrl: string | null;
   avatarColor: string;
   avatarIcon: string;
+  equippedFrame?: string | null;
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -417,6 +418,7 @@ export function LeaderboardClient({
                       avatarUrl={player.avatarUrl}
                       avatarColor={player.avatarColor}
                       avatarIcon={player.avatarIcon}
+                      avatarFrame={player.equippedFrame}
                       size="lg"
                     />
                     <p className="mt-2.5 max-w-full truncate text-sm font-bold text-ink transition group-hover:text-ember">
@@ -496,6 +498,7 @@ export function LeaderboardClient({
                           avatarUrl={player.avatarUrl}
                           avatarColor={player.avatarColor}
                           avatarIcon={player.avatarIcon}
+                          avatarFrame={player.equippedFrame}
                           size="md"
                         />
 

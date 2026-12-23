@@ -102,6 +102,7 @@ async function NavbarRightSection() {
             avatarUrl={user.avatarUrl}
             avatarColor={user.avatarColor}
             avatarIcon={user.avatarIcon}
+            avatarFrame={user.equippedFrame}
             size="sm"
           />
           <span className="hidden max-w-[84px] truncate text-xs font-medium text-ink xl:inline">

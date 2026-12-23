@@ -149,10 +149,18 @@ export function PixelNpcSprite({
 export function PixelPlayerDesk({
   shirtColor = "#5CB88A",
   size = 112,
+  deskItems = [],
 }: {
   shirtColor?: string;
   size?: number;
+  deskItems?: string[];
 }) {
+  const hasPlant = deskItems.includes("plant");
+  const hasCoffeePro = deskItems.includes("coffee-pro");
+  const hasRgbKeyboard = deskItems.includes("rgb-keyboard");
+  const hasDualMonitor = deskItems.includes("dual-monitor");
+  const hasCat = deskItems.includes("cat");
+
   return (
     <svg
       width={size}
@@ -187,8 +195,8 @@ export function PixelPlayerDesk({
 
       {/* Fumaça da xícara de café */}
       <g className="animate-pixel-steam">
-        <rect x="14" y="8" width="1" height="1" fill="#A3A09A" />
-        <rect x="13" y="6" width="1" height="1" fill="#6C6963" />
+        <rect x="14" y="8" width="1" height="1" fill={hasCoffeePro ? "#D9A05B" : "#A3A09A"} />
+        <rect x="13" y="6" width="1" height="1" fill={hasCoffeePro ? "#F2C679" : "#6C6963"} />
       </g>
 
       {/* Mesa de madeira escura */}
@@ -198,9 +206,20 @@ export function PixelPlayerDesk({
       <rect x="3" y="15" width="2" height="7" fill="#2A2826" />
       <rect x="13" y="15" width="2" height="7" fill="#2A2826" />
 
-      {/* Monitor Pixelizado com código brilhando */}
-      <rect x="4" y="5" width="7" height="6" fill="#2A2826" />
-      <rect x="5" y="6" width="5" height="4" fill="#131211" />
+      {/* Segundo Monitor Ultrawide (item da loja) */}
+      {hasDualMonitor && (
+        <g>
+          <rect x="1" y="6" width="4" height="5" fill="#2A2826" />
+          <rect x="2" y="7" width="2" height="3" fill="#0F172A" />
+          <rect x="2" y="7" width="2" height="1" fill="#38BDF8" />
+          <rect x="2" y="9" width="1" height="1" fill="#A78BFA" className="animate-pixel-blink" />
+          <rect x="2" y="11" width="1" height="2" fill="#3D3A36" />
+        </g>
+      )}
+
+      {/* Monitor Principal Pixelizado com código brilhando */}
+      <rect x="5" y="5" width="6" height="6" fill="#2A2826" />
+      <rect x="6" y="6" width="4" height="4" fill="#131211" />
       {/* Linhas de código na tela */}
       <rect x="6" y="7" width="3" height="1" fill="#5CB88A" />
       <rect x="6" y="8" width="2" height="1" fill="#E05A47" />
@@ -209,12 +228,45 @@ export function PixelPlayerDesk({
       <rect x="7" y="11" width="1" height="2" fill="#3D3A36" />
       <rect x="5" y="12" width="5" height="1" fill="#3D3A36" />
 
-      {/* Teclado */}
-      <rect x="10" y="12" width="3" height="1" fill="#6C6963" />
+      {/* Teclado (padrão ou Mecânico RGB da loja) */}
+      {hasRgbKeyboard ? (
+        <g>
+          <rect x="10" y="12" width="1" height="1" fill="#22D3EE" />
+          <rect x="11" y="12" width="1" height="1" fill="#F472B6" className="animate-pixel-blink" />
+          <rect x="12" y="12" width="1" height="1" fill="#5CB88A" />
+        </g>
+      ) : (
+        <rect x="10" y="12" width="3" height="1" fill="#6C6963" />
+      )}
 
-      {/* Xícara de café na mesa */}
-      <rect x="13" y="11" width="2" height="2" fill="#EDECE9" />
-      <rect x="15" y="11" width="1" height="1" fill="#A3A09A" />
+      {/* Suculenta Pixelada (item da loja) */}
+      {hasPlant && (
+        <g>
+          <rect x="2" y="11" width="2" height="2" fill="#B86B43" />
+          <rect x="2" y="10" width="2" height="1" fill="#5CB88A" />
+          <rect x="3" y="9" width="1" height="1" fill="#7AD4A6" />
+        </g>
+      )}
+
+      {/* Gatinho Debug Pixel Art (item da loja) */}
+      {hasCat && (
+        <g>
+          {/* Corpo laranja sentado embaixo/lado da mesa */}
+          <rect x="6" y="19" width="4" height="3" fill="#E5984A" />
+          <rect x="7" y="17" width="3" height="2" fill="#F2B16D" />
+          {/* Orelhinhas */}
+          <rect x="7" y="16" width="1" height="1" fill="#E5984A" />
+          <rect x="9" y="16" width="1" height="1" fill="#E5984A" />
+          {/* Olhinhos */}
+          <rect x="8" y="18" width="1" height="1" fill="#100F0E" />
+          {/* Rabinho */}
+          <rect x="5" y="18" width="1" height="2" fill="#E5984A" className="animate-pixel-bob" />
+        </g>
+      )}
+
+      {/* Xícara de café na mesa (padrão ou Caneca Dourada Turbo) */}
+      <rect x="13" y="11" width="2" height="2" fill={hasCoffeePro ? "#D9A05B" : "#EDECE9"} />
+      <rect x="15" y="11" width="1" height="1" fill={hasCoffeePro ? "#F2C679" : "#A3A09A"} />
     </svg>
   );
 }

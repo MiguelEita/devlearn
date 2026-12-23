@@ -2,6 +2,7 @@ import { Difficulty } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { serializeLessonContent, type LessonContentPayload } from "../lib/lesson-content";
 import { OFFICIAL_TRACKS } from "./official-tracks";
+import { EXTRA_OFFICIAL_TRACKS } from "../lib/extra-official-tracks";
 
 interface SeedLesson {
   title: string;
@@ -592,6 +593,44 @@ async function main() {
     console.log(`✅ Trilha oficial criada: ${jsTrack.title} (${jsTrack.modules.length} módulos)`);
   } else {
     console.log(`ℹ️ Trilha oficial já existe: ${jsTrack.title}`);
+  }
+
+  // 2c. Novas Trilhas Oficiais (HTML & CSS, Git & GitHub, SQL & Banco de Dados)
+  for (const extraTrack of EXTRA_OFFICIAL_TRACKS) {
+    const existingExtra = await prisma.track.findUnique({
+      where: { slug: extraTrack.slug },
+      select: { id: true, title: true },
+    });
+    if (!existingExtra) {
+      const created = await prisma.track.create({
+        data: {
+          title: extraTrack.title,
+          description: extraTrack.description,
+          slug: extraTrack.slug,
+          isAiGenerated: false,
+          modules: {
+            create: extraTrack.modules.map((mod) => ({
+              title: mod.title,
+              description: mod.description,
+              order: mod.order,
+              lessons: {
+                create: mod.lessons.map((lesson) => ({
+                  title: lesson.title,
+                  content: lesson.content,
+                  order: lesson.order,
+                  xpReward: lesson.xpReward,
+                  difficulty: lesson.difficulty,
+                })),
+              },
+            })),
+          },
+        },
+        include: { modules: true },
+      });
+      console.log(`✅ Trilha oficial criada: ${created.title} (${created.modules.length} módulos)`);
+    } else {
+      console.log(`ℹ️ Trilha oficial já existe: ${existingExtra.title}`);
+    }
   }
 
   console.log("🎉 Seed das trilhas oficiais finalizado com sucesso!");

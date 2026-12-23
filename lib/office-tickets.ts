@@ -5,7 +5,10 @@ export type TicketDifficulty = "JUNIOR" | "PLENO" | "SENIOR";
 export type OfficeTrackSlug =
   | "fundamentos-de-javascript"
   | "logica-de-programacao"
-  | "python-do-zero";
+  | "python-do-zero"
+  | "html-e-css-na-pratica"
+  | "git-e-github-essencial"
+  | "sql-e-banco-de-dados";
 
 export type NpcSpriteId = "carla" | "leo" | "marcos" | "bia" | "helena";
 
@@ -720,6 +723,320 @@ export const OFFICE_TICKETS: OfficeTicket[] = [
     return validos`,
     solutionPreviewNote: "Higienização de dados real com Python (set + sorted)!",
   },
+
+  // =========================================================================
+  // TRILHA: HTML & CSS NA PRÁTICA (WEB-101 .. WEB-301)
+  // =========================================================================
+  {
+    code: "WEB-101",
+    trackSlug: "html-e-css-na-pratica",
+    language: "javascript",
+    title: "Montar classes CSS dinamicamente (classNames)",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 60,
+    department: "Frontend & UI",
+    fileName: "src/ui/buildClassList.js",
+    functionName: "buildClassList",
+    npc: {
+      id: "leo",
+      name: "Léo",
+      role: "UI Designer",
+      speech:
+        "E aí! Nosso componente de botão precisa juntar classes CSS ignorando valores vazios, falsos ou nulos. Monta o helper buildClassList!",
+      successSpeech: "Classes limpinhas sem espaços sobrando no HTML! Show!",
+      failSpeech: "Sobrou espaço vazio ou valor falsy na string de classes — confere o filter!",
+    },
+    briefing:
+      "Implemente buildClassList(items) que recebe um array com strings e valores falsy (null, undefined, false, ''). Retorne uma única string separada por espaço contendo apenas as classes válidas (com .trim()).",
+    acceptanceCriteria: [
+      "Ignorar null, undefined, false e strings vazias",
+      "Remover espaços extras de cada classe válida",
+      "Juntar as classes válidas separadas por um único espaço",
+    ],
+    hint: "Use items.filter((c) => typeof c === 'string' && c.trim().length > 0).map((c) => c.trim()).join(' ').",
+    starterCode: `function buildClassList(items) {
+  // TODO: Filtre apenas strings não vazias, faça trim e junte com espaço
+  return "";
+}`,
+    solutionPreviewNote: "Igual à lib clsx usada em projetos React/Tailwind reais!",
+  },
+  {
+    code: "WEB-201",
+    trackSlug: "html-e-css-na-pratica",
+    language: "javascript",
+    title: "Calcular largura real do Box Model (content-box vs border-box)",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 110,
+    department: "Design System",
+    fileName: "src/ui/calcBoxWidth.js",
+    functionName: "calcBoxWidth",
+    npc: {
+      id: "bia",
+      name: "Bia",
+      role: "QA Engineer",
+      speech:
+        "O layout quebrou no Safari porque misturaram content-box com border-box! Escreve calcBoxWidth para nossa ferramenta de inspeção.",
+      successSpeech: "Cálculo do Box Model 100% exato!",
+      failSpeech: "Lembra que em content-box o padding e a borda somam dos DOIS lados (×2)!",
+    },
+    briefing:
+      "Implemente calcBoxWidth(width, paddingX, borderX, boxSizing). Se boxSizing === 'border-box', retorne width. Caso contrário ('content-box'), retorne width + paddingX * 2 + borderX * 2.",
+    acceptanceCriteria: [
+      "Retornar width direto quando boxSizing === 'border-box'",
+      "Somar paddingX * 2 e borderX * 2 quando boxSizing === 'content-box'",
+    ],
+    hint: "if (boxSizing === 'border-box') return width; return width + paddingX * 2 + borderX * 2;",
+    starterCode: `function calcBoxWidth(width, paddingX, borderX, boxSizing) {
+  // TODO: Calcule a largura total conforme boxSizing
+  return width;
+}`,
+    solutionPreviewNote: "Entender Box Model salva horas debugando CSS!",
+  },
+  {
+    code: "WEB-301",
+    trackSlug: "html-e-css-na-pratica",
+    language: "javascript",
+    title: "Calcular Breakpoint Responsivo Mobile-First",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 160,
+    department: "Arquitetura Frontend",
+    fileName: "src/ui/getGridColumns.js",
+    functionName: "getGridColumns",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead",
+      speech:
+        "Precisamos definir quantas colunas o grid responsivo renderiza conforme a largura da tela em pixels (Mobile-First). Bora implementar!",
+      successSpeech: "Grid responsivo redondinho do celular ao monitor 4K!",
+      failSpeech: "Confere os limites: < 640 => 1, < 1024 => 2, < 1280 => 3, >= 1280 => 4!",
+    },
+    briefing:
+      "Implemente getGridColumns(screenWidth): retorne 1 se screenWidth < 640 (mobile), 2 se < 1024 (tablet), 3 se < 1280 (notebook) e 4 se >= 1280 (desktop grande).",
+    acceptanceCriteria: [
+      "screenWidth < 640 retorna 1",
+      "640 a 1023 retorna 2",
+      "1024 a 1279 retorna 3",
+      ">= 1280 retorna 4",
+    ],
+    hint: "Use if (screenWidth < 640) return 1; if (screenWidth < 1024) return 2; if (screenWidth < 1280) return 3; return 4;",
+    starterCode: `function getGridColumns(screenWidth) {
+  // TODO: Retorne 1, 2, 3 ou 4 colunas conforme a largura da tela
+  return 1;
+}`,
+    solutionPreviewNote: "Breakpoints reais inspirados no Tailwind CSS!",
+  },
+
+  // =========================================================================
+  // TRILHA: GIT & GITHUB ESSENCIAL (GIT-101 .. GIT-301)
+  // =========================================================================
+  {
+    code: "GIT-101",
+    trackSlug: "git-e-github-essencial",
+    language: "javascript",
+    title: "Validar Padrão Conventional Commits no CI",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 60,
+    department: "DevOps & CI",
+    fileName: "scripts/validateCommit.js",
+    functionName: "isValidCommitMessage",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead",
+      speech:
+        "O pessoal andou subindo commit escrito 'ajustes'! Cria a função isValidCommitMessage para aceitar só Conventional Commits (feat:, fix:, docs:, refactor:).",
+      successSpeech: "Histórico do Git limpo e padronizado no CI!",
+      failSpeech: "Confere se a mensagem começa com feat:, fix:, docs: ou refactor: seguido de descrição!",
+    },
+    briefing:
+      "Implemente isValidCommitMessage(msg) que retorna true se a string (após trim) começar com 'feat: ', 'fix: ', 'docs: ' ou 'refactor: ' seguido de pelo menos 3 caracteres de descrição.",
+    acceptanceCriteria: [
+      "Aceitar prefixos feat:, fix:, docs:, refactor: com espaço e descrição (>= 3 chars)",
+      "Rejeitar mensagens soltas como 'arrumei' ou 'fix: ' sem descrição",
+    ],
+    hint: "Use /^(feat|fix|docs|refactor):\\s+.{3,}$/.test(msg.trim()).",
+    starterCode: `function isValidCommitMessage(msg) {
+  // TODO: Valide se msg segue Conventional Commits com descrição >= 3 caracteres
+  return false;
+}`,
+    solutionPreviewNote: "Usado em hooks do Git (Husky/Commitlint) em empresas reais!",
+  },
+  {
+    code: "GIT-201",
+    trackSlug: "git-e-github-essencial",
+    language: "javascript",
+    title: "Gerar Nome Limpo de Branch a partir de um Ticket",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 110,
+    department: "Engenharia",
+    fileName: "scripts/branchName.js",
+    functionName: "buildBranchName",
+    npc: {
+      id: "carla",
+      name: "Carla",
+      role: "Product Manager",
+      speech:
+        "Queremos um botão no Jira que gera o nome da branch automaticamente a partir do tipo e título da tarefa. Faz pra gente!",
+      successSpeech: "Nomes de branch padronizados em todo o repositório!",
+      failSpeech: "Confere a conversão para minúsculas e substituição de espaços por hífen!",
+    },
+    briefing:
+      "Implemente buildBranchName(type, title) que recebe um tipo (ex: 'feat') e um título (ex: 'Add Login Page') e retorna '<type>/<slug>' tudo em minúsculas, trocando espaços/caracteres especiais por '-' (sem hífens duplicados nem no início/fim).",
+    acceptanceCriteria: [
+      "Formato '<type>/<slug>' em letras minúsculas",
+      "Substituir espaços e símbolos por um único hífen '-'",
+      "Remover hífens extras no começo ou fim do slug",
+    ],
+    hint: "const slug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); return `${type.toLowerCase()}/${slug}`;",
+    starterCode: `function buildBranchName(type, title) {
+  // TODO: Retorne "<type>/<slug-em-minusculas>"
+  return "";
+}`,
+    solutionPreviewNote: "Automação real de fluxo Git usada no mercado!",
+  },
+  {
+    code: "GIT-301",
+    trackSlug: "git-e-github-essencial",
+    language: "javascript",
+    title: "Detectar Marcadores de Conflito Esquecidos no Código",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 160,
+    department: "Release Guard",
+    fileName: "scripts/checkConflicts.js",
+    functionName: "hasConflictMarkers",
+    npc: {
+      id: "helena",
+      name: "Helena",
+      role: "Head de Engenharia",
+      speech:
+        "Alerta P1! Alguém deu merge com marcadores <<<<<<< esquecidos no código e quebrou a build! Cria o detector hasConflictMarkers agora!",
+      successSpeech: "Nenhum conflito esquecido passa pelo nosso pipeline nunca mais!",
+      failSpeech: "Verifique se alguma linha começa com '<<<<<<<', '=======' ou '>>>>>>>'!",
+    },
+    briefing:
+      "Implemente hasConflictMarkers(fileContent) que retorna true se o conteúdo do arquivo possuir qualquer linha iniciada por '<<<<<<<', '=======' ou '>>>>>>>', e false caso contrário.",
+    acceptanceCriteria: [
+      "Detectar linhas começando com '<<<<<<<', '=======' ou '>>>>>>>'",
+      "Retornar false para código limpo normal (mesmo contendo ===)",
+    ],
+    hint: "Divida com fileContent.split(/\\r?\\n/) e use .some((line) => /^(<{7}|={7}|>{7})/.test(line.trimStart())).",
+    starterCode: `function hasConflictMarkers(fileContent) {
+  // TODO: Retorne true se houver marcadores de conflito de merge no arquivo
+  return false;
+}`,
+    solutionPreviewNote: "Verificação real de pre-commit / CI!",
+  },
+
+  // =========================================================================
+  // TRILHA: SQL & BANCO DE DADOS (SQL-101 .. SQL-301)
+  // =========================================================================
+  {
+    code: "SQL-101",
+    trackSlug: "sql-e-banco-de-dados",
+    language: "javascript",
+    title: "Simular SELECT ... WHERE ... ORDER BY ... LIMIT",
+    priority: "P3",
+    difficulty: "JUNIOR",
+    xpReward: 60,
+    department: "Dados & Backend",
+    fileName: "src/db/queryTopUsers.js",
+    functionName: "queryTopActiveUsers",
+    npc: {
+      id: "carla",
+      name: "Carla",
+      role: "Product Manager",
+      speech:
+        "Precisamos de uma consulta que filtre usuários não banidos (WHERE isBanned === false), ordene por xp decrescente (ORDER BY DESC) e limite a N resultados (LIMIT)!",
+      successSpeech: "Top N do banco respondendo certinho!",
+      failSpeech: "Lembra de filtrar isBanned === false, não mutar o array original, ordenar por xp DESC e aplicar slice(0, limit)!",
+    },
+    briefing:
+      "Implemente queryTopActiveUsers(rows, limit) recebendo uma tabela de usuários ({ username, xp, isBanned }). Filtre onde !row.isBanned, ordene por xp decrescente (DESC) sem mutar rows e retorne os `limit` primeiros usernames (array de strings).",
+    acceptanceCriteria: [
+      "Filtrar apenas registros com isBanned === false",
+      "Ordenar por xp do maior para o menor",
+      "Retornar array com até `limit` usernames",
+    ],
+    hint: "return rows.filter((u) => !u.isBanned).sort((a, b) => b.xp - a.xp).slice(0, limit).map((u) => u.username);",
+    starterCode: `function queryTopActiveUsers(rows, limit) {
+  // TODO: WHERE !isBanned ORDER BY xp DESC LIMIT limit -> retorne array de usernames
+  return [];
+}`,
+    solutionPreviewNote: "Mesma lógica exata de um SELECT ... WHERE ... ORDER BY ... LIMIT!",
+  },
+  {
+    code: "SQL-201",
+    trackSlug: "sql-e-banco-de-dados",
+    language: "javascript",
+    title: "Simular GROUP BY + SUM + HAVING em Relatório",
+    priority: "P2",
+    difficulty: "PLENO",
+    xpReward: 110,
+    department: "Analytics SQL",
+    fileName: "src/db/groupByCategory.js",
+    functionName: "groupSalesHaving",
+    npc: {
+      id: "marcos",
+      name: "Marcos",
+      role: "Tech Lead",
+      speech:
+        "A diretoria quer um relatório GROUP BY categoria com SUM(valor), mas só das categorias com HAVING total >= minTotal!",
+      successSpeech: "Agregação + HAVING funcionando igual PostgreSQL!",
+      failSpeech: "Confere se está somando os valores por categoria e removendo quem ficou abaixo de minTotal!",
+    },
+    briefing:
+      "Implemente groupSalesHaving(sales, minTotal) recebendo registros { category, amount }. Agrupe somando amount por category e retorne um objeto contendo apenas as categorias cujo total seja >= minTotal.",
+    acceptanceCriteria: [
+      "Somar amount por category (GROUP BY)",
+      "Manter apenas categorias com total >= minTotal (HAVING)",
+    ],
+    hint: "Primeiro some em um objeto `totals[s.category] = (totals[s.category] || 0) + s.amount`, depois filtre as chaves >= minTotal.",
+    starterCode: `function groupSalesHaving(sales, minTotal) {
+  // TODO: GROUP BY category, SUM(amount), HAVING total >= minTotal
+  return {};
+}`,
+    solutionPreviewNote: "Prática direta de GROUP BY + HAVING!",
+  },
+  {
+    code: "SQL-301",
+    trackSlug: "sql-e-banco-de-dados",
+    language: "javascript",
+    title: "Simular LEFT JOIN entre Usuários e Pedidos",
+    priority: "P1",
+    difficulty: "SENIOR",
+    xpReward: 160,
+    department: "Database Core",
+    fileName: "src/db/leftJoinOrders.js",
+    functionName: "leftJoinUserOrders",
+    npc: {
+      id: "helena",
+      name: "Helena",
+      role: "Head de Engenharia",
+      speech:
+        "Um dev usou INNER JOIN e os clientes sem pedido sumiram do dashboard! Implementa o LEFT JOIN juntando users com a contagem de pedidos de cada um (0 se não tiver pedido).",
+      successSpeech: "LEFT JOIN perfeito — nenhum usuário ficou de fora!",
+      failSpeech: "Todo usuário da tabela `users` precisa aparecer no resultado, mesmo com orderCount: 0!",
+    },
+    briefing:
+      "Implemente leftJoinUserOrders(users, orders) recebendo users ({ id, username }) e orders ({ id, userId }). Retorne um array com um objeto `{ username, orderCount }` para CADA usuário de users (incluindo quem tem 0 pedidos).",
+    acceptanceCriteria: [
+      "Preservar 100% dos usuários da tabela da esquerda na mesma ordem",
+      "Contar corretamente quantos orders têm order.userId === user.id",
+    ],
+    hint: "Para cada user, conte quantos pedidos têm o.userId === user.id e retorne { username: user.username, orderCount }.",
+    starterCode: `function leftJoinUserOrders(users, orders) {
+  // TODO: Retorne [{ username, orderCount }] para todos os usuários (LEFT JOIN)
+  return [];
+}`,
+    solutionPreviewNote: "Visualização prática de como um LEFT JOIN + COUNT funciona por baixo dos panos!",
+  },
 ];
 
 export function resolveOfficeTrackSlug(
@@ -729,7 +1046,10 @@ export function resolveOfficeTrackSlug(
   if (
     track.slug === "logica-de-programacao" ||
     track.slug === "python-do-zero" ||
-    track.slug === "fundamentos-de-javascript"
+    track.slug === "fundamentos-de-javascript" ||
+    track.slug === "html-e-css-na-pratica" ||
+    track.slug === "git-e-github-essencial" ||
+    track.slug === "sql-e-banco-de-dados"
   ) {
     return track.slug;
   }
@@ -739,6 +1059,15 @@ export function resolveOfficeTrackSlug(
   }
   if (lower.includes("logica") || lower.includes("lógica") || lower.includes("algoritm")) {
     return "logica-de-programacao";
+  }
+  if (lower.includes("html") || lower.includes("css") || lower.includes("flexbox")) {
+    return "html-e-css-na-pratica";
+  }
+  if (lower.includes("git") || lower.includes("github")) {
+    return "git-e-github-essencial";
+  }
+  if (lower.includes("sql") || lower.includes("postgres") || lower.includes("banco")) {
+    return "sql-e-banco-de-dados";
   }
   return "fundamentos-de-javascript";
 }
@@ -1125,6 +1454,65 @@ export function runTicketTests(
       const out = fn(["  Bia@Dev.com ", "invalido", "ana@dev.com", "bia@dev.com", "@"]) as string[];
       const ok = JSON.stringify(out) === JSON.stringify(["ana@dev.com", "bia@dev.com"]);
       return { ok, details: ok ? "['ana@dev.com', 'bia@dev.com']." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "WEB-101") {
+    runCase("Junta classes válidas ignorando falsy", () => {
+      const out = fn([" btn ", null, false, "", "btn-primary", undefined]);
+      return { ok: out === "btn btn-primary", details: `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "WEB-201") {
+    runCase("border-box mantém 200px e content-box soma 236px", () => {
+      const a = fn(200, 16, 2, "border-box");
+      const b = fn(200, 16, 2, "content-box");
+      const ok = a === 200 && b === 236;
+      return { ok, details: ok ? "border-box: 200, content-box: 236." : `Recebido ${a} e ${b}` };
+    });
+  } else if (ticketCode === "WEB-301") {
+    runCase("Breakpoints Mobile-First (375, 768, 1100, 1440)", () => {
+      const out = [fn(375), fn(768), fn(1100), fn(1440)];
+      const ok = JSON.stringify(out) === JSON.stringify([1, 2, 3, 4]);
+      return { ok, details: ok ? "[1, 2, 3, 4]." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "GIT-101") {
+    runCase("Valida Conventional Commits", () => {
+      const ok = fn("feat: adiciona login") === true && fn("ajustes") === false && fn("fix: ab") === false;
+      return { ok, details: ok ? "Validação exata." : "Verifique os prefixos e tamanho mínimo." };
+    });
+  } else if (ticketCode === "GIT-201") {
+    runCase("Gera 'feat/add-login-page'", () => {
+      const out = fn("feat", "  Add Login Page!! ");
+      return { ok: out === "feat/add-login-page", details: `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "GIT-301") {
+    runCase("Detecta marcadores <<<<<<< e ignora código limpo", () => {
+      const a = fn("const x = 1;\n<<<<<<< HEAD\nconst y = 2;");
+      const b = fn("if (a === b) return true;");
+      const ok = a === true && b === false;
+      return { ok, details: ok ? "Detectado corretamente." : `Recebido ${a} e ${b}` };
+    });
+  } else if (ticketCode === "SQL-101") {
+    runCase("WHERE !isBanned ORDER BY xp DESC LIMIT 2", () => {
+      const rows = [
+        { username: "ana", xp: 120, isBanned: false },
+        { username: "bot", xp: 999, isBanned: true },
+        { username: "leo", xp: 300, isBanned: false },
+        { username: "bia", xp: 200, isBanned: false },
+      ];
+      const out = fn(rows, 2);
+      const ok = JSON.stringify(out) === JSON.stringify(["leo", "bia"]);
+      return { ok, details: ok ? "['leo', 'bia']." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "SQL-201") {
+    runCase("GROUP BY + SUM + HAVING >= 500", () => {
+      const out = fn([{ category: "tech", amount: 600 }, { category: "livros", amount: 80 }, { category: "tech", amount: 450 }], 500) as Record<string, number>;
+      const ok = out?.tech === 1050 && Object.keys(out || {}).length === 1;
+      return { ok, details: ok ? "{ tech: 1050 }." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "SQL-301") {
+    runCase("LEFT JOIN preserva usuários com 0 pedidos", () => {
+      const out = fn([{ id: "u1", username: "miguel" }, { id: "u2", username: "vitor" }], [{ id: "o1", userId: "u1" }, { id: "o2", userId: "u1" }]);
+      const ok = JSON.stringify(out) === JSON.stringify([{ username: "miguel", orderCount: 2 }, { username: "vitor", orderCount: 0 }]);
+      return { ok, details: ok ? "LEFT JOIN perfeito." : `Recebido ${JSON.stringify(out)}` };
     });
   }
 

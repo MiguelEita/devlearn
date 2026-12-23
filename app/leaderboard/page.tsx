@@ -49,6 +49,7 @@ async function LeaderboardContent() {
     avatarUrl: u.avatarUrl,
     avatarColor: u.avatarColor,
     avatarIcon: u.avatarIcon,
+    equippedFrame: u.equippedFrame,
     xp: u.xp,
     weeklyXp: u.weeklyXp,
     streak: u.streak,

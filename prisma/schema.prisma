@@ -53,14 +53,20 @@ model User {
   isBanned      Boolean        @default(false)
   banReason     String?
   activeTrackId String?
-  xp            Int            @default(0)
-  weeklyXp      Int            @default(0)
-  streak        Int            @default(0)
-  lives         Int            @default(5)
-  maxLives      Int            @default(5)
-  lastLifeRest  DateTime       @default(now())
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  xp                Int            @default(0)
+  weeklyXp          Int            @default(0)
+  coins             Int            @default(50)
+  streakFreezes     Int            @default(0)
+  dailyXpGoal       Int            @default(50)
+  onboardingDone    Boolean        @default(false)
+  equippedFrame     String?
+  equippedDeskItems String         @default("[]")
+  streak            Int            @default(0)
+  lives             Int            @default(5)
+  maxLives          Int            @default(5)
+  lastLifeRest      DateTime       @default(now())
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   activeTrack         Track?             @relation("UserActiveTrack", fields: [activeTrackId], references: [id], onDelete: SetNull)
   progress            UserProgress[]
@@ -79,6 +85,50 @@ model User {
   dailyChallengeSessions  DailyChallengeSession[]
   practiceSessions        PracticeSession[]
   certificates            Certificate[]
+  shopPurchases           UserShopPurchase[]
+  streakFreezeUsages      StreakFreezeUsage[]
+  mistakes                UserMistake[]
+  postLikes               PostLike[]
+  commentLikes            CommentLike[]
+}
+
+model UserShopPurchase {
+  id          String   @id @default(uuid())
+  userId      String
+  itemId      String
+  pricePaid   Int
+  purchasedAt DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+}
+
+model StreakFreezeUsage {
+  id      String   @id @default(uuid())
+  userId  String
+  dateKey String
+  usedAt  DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+}
+
+model UserMistake {
+  id          String    @id @default(uuid())
+  userId      String
+  lessonId    String
+  wrongCount  Int       @default(1)
+  resolved    Boolean   @default(false)
+  lastWrongAt DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId, resolved])
 }
 
 model DailyChallengeSession {
@@ -251,6 +301,7 @@ model Lesson {
   moduleId    String
   module      Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   progress    UserProgress[]
+  mistakes    UserMistake[]
 }
 
 model UserProgress {
@@ -275,20 +326,47 @@ model Post {
   groupId     String?
   createdAt   DateTime  @default(now())
 
-  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  group       Group?    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  group       Group?     @relation(fields: [groupId], references: [id], onDelete: Cascade)
   comments    Comment[]
+  likes       PostLike[]
 }
 
 model Comment {
+  id         String        @id @default(uuid())
+  content    String
+  postId     String
+  authorId   String
+  isSolution Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+
+  post       Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author     User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes      CommentLike[]
+}
+
+model PostLike {
   id        String   @id @default(uuid())
-  content   String
   postId    String
-  authorId  String
+  userId    String
   createdAt DateTime @default(now())
 
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model CommentLike {
+  id        String   @id @default(uuid())
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
 }
 
 model Group {

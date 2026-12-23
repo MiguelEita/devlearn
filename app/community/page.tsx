@@ -39,12 +39,16 @@ async function CommunityContent({
               avatarUrl: true,
               avatarColor: true,
               avatarIcon: true,
+              equippedFrame: true,
               xp: true,
               streak: true,
             },
           },
+          likes: {
+            select: { userId: true },
+          },
           comments: {
-            orderBy: { createdAt: "asc" },
+            orderBy: [{ isSolution: "desc" }, { createdAt: "asc" }],
             include: {
               author: {
                 select: {
@@ -52,6 +56,9 @@ async function CommunityContent({
                   name: true,
                   username: true,
                 },
+              },
+              likes: {
+                select: { userId: true },
               },
             },
           },
@@ -111,11 +118,16 @@ async function CommunityContent({
     codeSnippet: post.codeSnippet,
     language: post.language,
     createdAt: post.createdAt.toISOString(),
+    likesCount: post.likes.length,
+    likedByMe: post.likes.some((l) => l.userId === user.id),
     author: post.author,
     comments: post.comments.map((comment) => ({
       id: comment.id,
       content: comment.content,
       createdAt: comment.createdAt.toISOString(),
+      isSolution: comment.isSolution,
+      likesCount: comment.likes.length,
+      likedByMe: comment.likes.some((l) => l.userId === user.id),
       author: comment.author,
     })),
   }));

@@ -34,6 +34,10 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { DailyQuestsCard } from "@/components/DailyQuestsCard";
 import { DailyBugCard } from "@/components/DailyBugCard";
 import { CareerBadge } from "@/components/CareerBadge";
+import { DailyGoalCard } from "@/components/DailyGoalCard";
+import { OnboardingModal } from "@/components/OnboardingModal";
+import { getTodayEarnedXp } from "@/lib/streak";
+import { parseEquippedDeskItems } from "@/lib/shop-catalog";
 
 const COLOR_HEX_MAP: Record<string, string> = {
   ember: "#E05A47",
@@ -77,6 +81,8 @@ async function DashboardContent({
     todayBugAttempt,
     todayBugTopThree,
     todayBugTotalParticipants,
+    todayXp,
+    pendingMistakesCount,
   ] = await Promise.all([
     prisma.track.findMany({
       orderBy: [{ isAiGenerated: "asc" }, { createdAt: "asc" }],
@@ -133,6 +139,10 @@ async function DashboardContent({
     prisma.dailyChallengeAttempt.count({
       where: { dateKey: todayKey },
     }),
+    getTodayEarnedXp(prisma, user.id),
+    prisma.userMistake.count({
+      where: { userId: user.id, resolved: false },
+    }),
   ]);
 
   const completedLessonIds = new Set(progressList.map((p) => p.lessonId));
@@ -151,6 +161,10 @@ async function DashboardContent({
     : 6;
   const career = getCareerRank(ticketCompletions.length);
   const shirtHex = COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A";
+  const deskItems = parseEquippedDeskItems(user.equippedDeskItems);
+  const officialOnboardingTracks = rawTracks
+    .filter((t) => !t.isAiGenerated)
+    .map((t) => ({ id: t.id, title: t.title, slug: t.slug }));
 
   const tracks: DashboardTrackItem[] = rawTracks.map((track) => ({
     id: track.id,
@@ -246,7 +260,7 @@ async function DashboardContent({
               <PixelNpcSprite npcId="carla" stepFrame={1} facing="right" size={58} />
             </div>
             <div className="relative z-10">
-              <PixelPlayerDesk shirtColor={shirtHex} size={94} />
+              <PixelPlayerDesk shirtColor={shirtHex} size={94} deskItems={deskItems} />
             </div>
           </Link>
         </div>
@@ -315,6 +329,15 @@ async function DashboardContent({
         </Link>
       </div>
 
+      {/* Meta Diária + Atalhos (Loja Dev, Playground, Caderno de Erros) */}
+      <DailyGoalCard
+        todayXp={todayXp}
+        initialGoal={user.dailyXpGoal}
+        coins={user.coins}
+        streakFreezes={user.streakFreezes}
+        pendingMistakesCount={pendingMistakesCount}
+      />
+
       {/* Missões Diárias + Bug do Dia (Desafio Global) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
@@ -365,6 +388,11 @@ async function DashboardContent({
         <TracksExplorer tracks={tracks} activeTrackId={user.activeTrackId ?? null} />
       )}
       </div>
+
+      <OnboardingModal
+        shouldOpen={!user.onboardingDone && user.xp === 0}
+        tracks={officialOnboardingTracks}
+      />
     </div>
   );
 }

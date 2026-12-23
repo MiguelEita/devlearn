@@ -94,9 +94,27 @@ export function computeStreakFromDates(dates: Date[], now = new Date()): number 
   return streak;
 }
 
+export function getBrazilDateKeyFromDayIndex(dayIdx: number): string {
+  const d = new Date(dayIdx * DAY_MS);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function getDayIndexFromBrazilDateKey(dateKey: string): number | null {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS);
+}
+
 /**
- * Busca todas as datas de conclusão do usuário (lições + chamados) e retorna
- * a ofensiva exata atual no fuso America/Sao_Paulo.
+ * Busca todas as datas de conclusão do usuário (lições + chamados + bug do dia + dias congelados)
+ * e retorna a ofensiva exata atual no fuso America/Sao_Paulo.
+ * Se o usuário faltou exatamente ontem e possui `streakFreezes > 0`, protege ontem automaticamente!
  */
 export async function calculateUserStreak(
   db: StreakDbClient,
@@ -104,35 +122,133 @@ export async function calculateUserStreak(
   extraDates: Date[] = [],
   now = new Date()
 ): Promise<number> {
-  const [lessonDates, ticketDates, dailyBugDates] = await Promise.all([
+  const [lessonDates, ticketDates, dailyBugDates, freezeRows, userFreezeInfo] =
+    await Promise.all([
+      db.userProgress.findMany({
+        where: {
+          userId,
+          completed: true,
+          completedAt: { not: null },
+        },
+        select: { completedAt: true },
+      }),
+      db.ticketCompletion.findMany({
+        where: { userId },
+        select: { completedAt: true },
+      }),
+      db.dailyChallengeAttempt.findMany({
+        where: { userId, correct: true },
+        select: { createdAt: true },
+      }),
+      db.streakFreezeUsage.findMany({
+        where: { userId },
+        select: { dateKey: true },
+      }),
+      db.user.findUnique({
+        where: { id: userId },
+        select: { streakFreezes: true },
+      }),
+    ]);
+
+  const activeDayIndices = new Set<number>();
+  for (const d of extraDates) activeDayIndices.add(getBrazilDayIndex(d));
+  for (const row of lessonDates) {
+    if (row.completedAt) activeDayIndices.add(getBrazilDayIndex(row.completedAt));
+  }
+  for (const row of ticketDates) {
+    activeDayIndices.add(getBrazilDayIndex(row.completedAt));
+  }
+  for (const row of dailyBugDates) {
+    activeDayIndices.add(getBrazilDayIndex(row.createdAt));
+  }
+  for (const row of freezeRows) {
+    const idx = getDayIndexFromBrazilDateKey(row.dateKey);
+    if (idx !== null) activeDayIndices.add(idx);
+  }
+
+  const todayIdx = getBrazilDayIndex(now);
+  const yesterdayIdx = todayIdx - 1;
+  const twoDaysAgoIdx = todayIdx - 2;
+
+  // Ativação automática do Congelamento de Ofensiva se faltou exatamente ontem
+  if (
+    !activeDayIndices.has(yesterdayIdx) &&
+    activeDayIndices.has(twoDaysAgoIdx) &&
+    (userFreezeInfo?.streakFreezes ?? 0) > 0
+  ) {
+    const yesterdayKey = getBrazilDateKeyFromDayIndex(yesterdayIdx);
+    const consumed = await db.user.updateMany({
+      where: { id: userId, streakFreezes: { gt: 0 } },
+      data: { streakFreezes: { decrement: 1 } },
+    });
+    if (consumed.count === 1) {
+      await db.streakFreezeUsage.createMany({
+        data: [{ userId, dateKey: yesterdayKey }],
+        skipDuplicates: true,
+      });
+      activeDayIndices.add(yesterdayIdx);
+    }
+  }
+
+  let cursor: number;
+  if (activeDayIndices.has(todayIdx)) {
+    cursor = todayIdx;
+  } else if (activeDayIndices.has(yesterdayIdx)) {
+    cursor = yesterdayIdx;
+  } else {
+    return 0;
+  }
+
+  let streak = 0;
+  while (activeDayIndices.has(cursor)) {
+    streak += 1;
+    cursor -= 1;
+  }
+  return streak;
+}
+
+/**
+ * Calcula quanto XP o usuário ganhou hoje (America/Sao_Paulo) para a barra de Meta Diária.
+ */
+export async function getTodayEarnedXp(
+  db: StreakDbClient,
+  userId: string,
+  now = new Date()
+): Promise<number> {
+  const todayKey = getBrazilDateKey(now);
+  const since36h = new Date(now.getTime() - 36 * 60 * 60 * 1000);
+
+  const [lessons, tickets, questClaims, bugAttempt] = await Promise.all([
     db.userProgress.findMany({
-      where: {
-        userId,
-        completed: true,
-        completedAt: { not: null },
-      },
-      select: { completedAt: true },
+      where: { userId, completed: true, completedAt: { gte: since36h } },
+      select: { completedAt: true, lesson: { select: { xpReward: true } } },
     }),
     db.ticketCompletion.findMany({
-      where: { userId },
-      select: { completedAt: true },
+      where: { userId, completedAt: { gte: since36h } },
+      select: { completedAt: true, xpEarned: true },
     }),
-    db.dailyChallengeAttempt.findMany({
-      where: { userId, correct: true },
-      select: { createdAt: true },
+    db.dailyQuestClaim.findMany({
+      where: { userId, dateKey: todayKey },
+      select: { xpEarned: true },
+    }),
+    db.dailyChallengeAttempt.findUnique({
+      where: { userId_dateKey: { userId, dateKey: todayKey } },
+      select: { xpEarned: true },
     }),
   ]);
 
-  const allDates: Date[] = [...extraDates];
-  for (const row of lessonDates) {
-    if (row.completedAt) allDates.push(row.completedAt);
+  let total = 0;
+  for (const l of lessons) {
+    if (l.completedAt && getBrazilDateKey(l.completedAt) === todayKey) {
+      total += l.lesson.xpReward;
+    }
   }
-  for (const row of ticketDates) {
-    allDates.push(row.completedAt);
+  for (const t of tickets) {
+    if (getBrazilDateKey(t.completedAt) === todayKey) {
+      total += t.xpEarned;
+    }
   }
-  for (const row of dailyBugDates) {
-    allDates.push(row.createdAt);
-  }
-
-  return computeStreakFromDates(allDates, now);
+  for (const q of questClaims) total += q.xpEarned;
+  if (bugAttempt) total += bugAttempt.xpEarned;
+  return total;
 }

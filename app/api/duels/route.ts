@@ -9,6 +9,9 @@ const ALLOWED_TRACK_SLUGS = new Set([
   "logica-de-programacao",
   "python-do-zero",
   "fundamentos-de-javascript",
+  "html-e-css-na-pratica",
+  "git-e-github-essencial",
+  "sql-e-banco-de-dados",
 ]);
 
 function shuffleArray<T>(items: T[]): T[] {

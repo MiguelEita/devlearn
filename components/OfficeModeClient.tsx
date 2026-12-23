@@ -62,6 +62,7 @@ interface OfficeModeClientProps {
     lives: number;
     maxLives: number;
     avatarColorHex: string;
+    deskItems?: string[];
   };
   initialCompletedCodes: string[];
 }
@@ -342,7 +343,13 @@ export function OfficeModeClient({
               ? "Python 3 (.py)"
               : activeTrack.officeSlug === "logica-de-programacao"
                 ? "Lógica & Algoritmos"
-                : "JavaScript (.js)"}
+                : activeTrack.officeSlug === "html-e-css-na-pratica"
+                  ? "HTML & CSS"
+                  : activeTrack.officeSlug === "git-e-github-essencial"
+                    ? "Git & GitHub"
+                    : activeTrack.officeSlug === "sql-e-banco-de-dados"
+                      ? "SQL & Banco"
+                      : "JavaScript (.js)"}
           </span>
           <span className="font-semibold text-ink">
             Escritório da Trilha: {activeTrack.title}
@@ -426,6 +433,7 @@ export function OfficeModeClient({
         ticket={activeTicket}
         playerName={initialUser.name}
         playerColorHex={initialUser.avatarColorHex}
+        deskItems={initialUser.deskItems ?? []}
         missionState={missionState}
         customSpeech={customNpcSpeech}
         lastXpEarned={lastXpEarned}

@@ -196,9 +196,10 @@ export async function POST(request: Request) {
           data: {
             xp: { increment: xpEarned },
             weeklyXp: { increment: xpEarned },
+            coins: { increment: 25 },
             streak: nextStreak,
           },
-          select: { xp: true, weeklyXp: true, streak: true },
+          select: { xp: true, weeklyXp: true, streak: true, coins: true },
         });
         return { duplicate: false as const, user: updatedUser };
       }

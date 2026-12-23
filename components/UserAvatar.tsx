@@ -12,6 +12,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { getAvatarColorPreset } from "@/lib/avatar-presets";
+import { AVATAR_FRAME_STYLES } from "@/lib/shop-catalog";
 
 interface UserAvatarProps {
   name?: string | null;
@@ -19,6 +20,7 @@ interface UserAvatarProps {
   avatarUrl?: string | null;
   avatarColor?: string | null;
   avatarIcon?: string | null;
+  avatarFrame?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }
@@ -58,10 +60,13 @@ export function UserAvatar({
   avatarUrl,
   avatarColor,
   avatarIcon,
+  avatarFrame,
   size = "md",
   className = "",
 }: UserAvatarProps) {
   const preset = getAvatarColorPreset(avatarColor);
+  const frameClass = avatarFrame ? AVATAR_FRAME_STYLES[avatarFrame] : null;
+  const ringClass = frameClass ?? `ring-1 ${preset.ring}`;
   const dims = SIZE_CLASSES[size];
   const altLabel = name || username || "Dev";
   const trimmedUrl = avatarUrl?.trim() ?? "";
@@ -80,14 +85,14 @@ export function UserAvatar({
         alt={altLabel}
         referrerPolicy="no-referrer"
         onError={() => setFailedUrl(trimmedUrl)}
-        className={`${dims.box} shrink-0 object-cover ring-1 ${preset.ring} ${className}`}
+        className={`${dims.box} shrink-0 object-cover ${ringClass} ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`${dims.box} flex shrink-0 items-center justify-center ${preset.bg} text-[#100F0E] ring-1 ${preset.ring} ${className}`}
+      className={`${dims.box} flex shrink-0 items-center justify-center ${preset.bg} text-[#100F0E] ${ringClass} ${className}`}
       title={altLabel}
     >
       <AvatarGlyph icon={avatarIcon} className={`${dims.icon} stroke-[2.2]`} />

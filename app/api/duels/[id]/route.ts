@@ -328,6 +328,7 @@ export async function POST(
             uid: string,
             playerScore: number,
             amount: number,
+            coinsAmount: number,
             dailyCount: number
           ) => {
             // Exige pelo menos 1 acerto e respeita o limite diário de duelos premiados
@@ -339,6 +340,7 @@ export async function POST(
               data: {
                 xp: { increment: amount },
                 weeklyXp: { increment: amount },
+                coins: { increment: coinsAmount },
               },
             });
             return amount;
@@ -351,20 +353,22 @@ export async function POST(
               fresh.challengerId,
               cScore,
               fresh.xpStake,
+              30,
               cDailyCount
             );
-            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 15, oDailyCount);
+            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 15, 10, oDailyCount);
           } else if (winnerId === fresh.opponentId) {
             oAward = await awardXpIfEligible(
               fresh.opponentId,
               oScore,
               fresh.xpStake,
+              30,
               oDailyCount
             );
-            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 15, cDailyCount);
+            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 15, 10, cDailyCount);
           } else {
-            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 25, cDailyCount);
-            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 25, oDailyCount);
+            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 25, 15, cDailyCount);
+            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 25, 15, oDailyCount);
           }
 
           xpAwardedToCurrentUser = isChallenger ? cAward : oAward;

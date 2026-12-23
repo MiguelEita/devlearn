@@ -45,6 +45,7 @@ export interface PublicProfileUser {
   instagramUrl: string | null;
   avatarColor: string;
   avatarIcon: string;
+  equippedFrame?: string | null;
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -192,6 +193,7 @@ export function PublicProfileClient({
                   avatarUrl={profile.avatarUrl}
                   avatarColor={profile.avatarColor}
                   avatarIcon={profile.avatarIcon}
+                  avatarFrame={profile.equippedFrame}
                   size="xl"
                 />
               </div>

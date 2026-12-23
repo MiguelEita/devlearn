@@ -438,6 +438,84 @@ export function runTicketTestsOnServer(
       const ok = JSON.stringify(out) === JSON.stringify(["ana@dev.com", "bia@dev.com"]);
       return { ok, details: ok ? "['ana@dev.com', 'bia@dev.com']." : `Recebido ${JSON.stringify(out)}` };
     });
+  } else if (ticketCode === "WEB-101") {
+    execCase("Junta classes válidas ignorando falsy", [[" btn ", null, false, "", "btn-primary", undefined]], (out) => {
+      const ok = out === "btn btn-primary";
+      return { ok, details: ok ? "'btn btn-primary'." : `Recebido ${JSON.stringify(out)}` };
+    });
+    execCase("Retorna '' quando todas são inválidas", [[null, false, "   "]], (out) => {
+      const ok = out === "";
+      return { ok, details: ok ? "string vazia." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "WEB-201") {
+    execCase("border-box mantém largura 200", [200, 16, 2, "border-box"], (out) => {
+      const ok = out === 200;
+      return { ok, details: ok ? "200px." : `Recebido ${JSON.stringify(out)}` };
+    });
+    execCase("content-box soma padding*2 e border*2 (200 + 32 + 4 = 236)", [200, 16, 2, "content-box"], (out) => {
+      const ok = out === 236;
+      return { ok, details: ok ? "236px." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "WEB-301") {
+    execCase("Mobile (375px) => 1 coluna", [375], (out) => ({ ok: out === 1, details: `Retornou ${out}` }));
+    execCase("Tablet (768px) => 2 colunas", [768], (out) => ({ ok: out === 2, details: `Retornou ${out}` }));
+    execCase("Notebook (1100px) => 3 colunas", [1100], (out) => ({ ok: out === 3, details: `Retornou ${out}` }));
+    execCase("Desktop (1440px) => 4 colunas", [1440], (out) => ({ ok: out === 4, details: `Retornou ${out}` }));
+  } else if (ticketCode === "GIT-101") {
+    execCase("Aceita 'feat: adiciona login'", ["feat: adiciona login"], (out) => ({ ok: out === true, details: `Retornou ${out}` }));
+    execCase("Rejeita 'ajustes finais'", ["ajustes finais"], (out) => ({ ok: out === false, details: `Retornou ${out}` }));
+    execCase("Rejeita 'fix: ab' (muito curto)", ["fix: ab"], (out) => ({ ok: out === false, details: `Retornou ${out}` }));
+  } else if (ticketCode === "GIT-201") {
+    execCase("Gera 'feat/add-login-page'", ["feat", "  Add Login Page!! "], (out) => {
+      const ok = out === "feat/add-login-page";
+      return { ok, details: ok ? "'feat/add-login-page'." : `Recebido ${JSON.stringify(out)}` };
+    });
+    execCase("Gera 'fix/navbar-mobile'", ["FIX", "Navbar   Mobile"], (out) => {
+      const ok = out === "fix/navbar-mobile";
+      return { ok, details: ok ? "'fix/navbar-mobile'." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "GIT-301") {
+    execCase("Detecta conflito com <<<<<<< HEAD", ["const a = 1;\n<<<<<<< HEAD\nconst b = 2;\n=======\nconst b = 3;\n>>>>>>> main"], (out) => ({ ok: out === true, details: `Retornou ${out}` }));
+    execCase("Retorna false para código limpo com ===", ["if (a === b) return true;"], (out) => ({ ok: out === false, details: `Retornou ${out}` }));
+  } else if (ticketCode === "SQL-101") {
+    const rows = [
+      { username: "ana", xp: 120, isBanned: false },
+      { username: "bot", xp: 999, isBanned: true },
+      { username: "leo", xp: 300, isBanned: false },
+      { username: "bia", xp: 200, isBanned: false },
+    ];
+    execCase("Filtra ativos, ordena DESC e aplica LIMIT 2", [rows, 2], (out) => {
+      const ok = JSON.stringify(out) === JSON.stringify(["leo", "bia"]);
+      return { ok, details: ok ? "['leo', 'bia']." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "SQL-201") {
+    const sales = [
+      { category: "tech", amount: 600 },
+      { category: "livros", amount: 80 },
+      { category: "tech", amount: 450 },
+    ];
+    execCase("Agrupa e filtra HAVING >= 500", [sales, 500], (out) => {
+      const r = out as Record<string, number>;
+      const ok = r?.tech === 1050 && Object.keys(r || {}).length === 1;
+      return { ok, details: ok ? "{ tech: 1050 }." : `Recebido ${JSON.stringify(out)}` };
+    });
+  } else if (ticketCode === "SQL-301") {
+    const users = [
+      { id: "u1", username: "miguel" },
+      { id: "u2", username: "vitor" },
+    ];
+    const orders = [
+      { id: "o1", userId: "u1" },
+      { id: "o2", userId: "u1" },
+    ];
+    execCase("LEFT JOIN mantém usuários com 0 pedidos", [users, orders], (out) => {
+      const expected = [
+        { username: "miguel", orderCount: 2 },
+        { username: "vitor", orderCount: 0 },
+      ];
+      const ok = JSON.stringify(out) === JSON.stringify(expected);
+      return { ok, details: ok ? "miguel: 2, vitor: 0." : `Recebido ${JSON.stringify(out)}` };
+    });
   }
 
   return {

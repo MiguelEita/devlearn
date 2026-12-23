@@ -49,6 +49,7 @@ async function PublicProfileContent({
       instagramUrl: true,
       avatarColor: true,
       avatarIcon: true,
+      equippedFrame: true,
       xp: true,
       weeklyXp: true,
       streak: true,
