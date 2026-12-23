@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
-import { isUserAdmin } from "@/lib/site-config";
+import { isAdminEmail, isUserAdmin } from "@/lib/site-config";
 
 type AdminAction =
   | "DELETE_POST"
@@ -97,6 +97,19 @@ export async function POST(request: Request) {
             { status: 400 }
           );
         }
+        const target = await prisma.user.findUnique({
+          where: { id: targetId },
+          select: { role: true, email: true },
+        });
+        if (!target) {
+          return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+        }
+        if (target.role === Role.ADMIN || isAdminEmail(target.email)) {
+          return NextResponse.json(
+            { error: "Não é permitido banir outro administrador." },
+            { status: 403 }
+          );
+        }
         const reason =
           typeof body?.reason === "string" && body.reason.trim().length > 0
             ? body.reason.trim().slice(0, 240)
@@ -127,6 +140,19 @@ export async function POST(request: Request) {
           return NextResponse.json(
             { error: "Você não pode remover seu próprio cargo de administrador." },
             { status: 400 }
+          );
+        }
+        const target = await prisma.user.findUnique({
+          where: { id: targetId },
+          select: { role: true, email: true },
+        });
+        if (!target) {
+          return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+        }
+        if (isAdminEmail(target.email)) {
+          return NextResponse.json(
+            { error: "Não é permitido alterar o cargo do administrador principal." },
+            { status: 403 }
           );
         }
         const nextRole = body?.role === "ADMIN" ? Role.ADMIN : Role.USER;
@@ -167,6 +193,19 @@ export async function POST(request: Request) {
           return NextResponse.json(
             { error: "Você não pode excluir sua própria conta de administrador." },
             { status: 400 }
+          );
+        }
+        const target = await prisma.user.findUnique({
+          where: { id: targetId },
+          select: { role: true, email: true },
+        });
+        if (!target) {
+          return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+        }
+        if (target.role === Role.ADMIN || isAdminEmail(target.email)) {
+          return NextResponse.json(
+            { error: "Não é permitido excluir a conta de outro administrador." },
+            { status: 403 }
           );
         }
         await prisma.user.delete({ where: { id: targetId } });

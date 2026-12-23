@@ -128,6 +128,8 @@ export async function GET(request: Request) {
           where: { id: byEmail.id },
           data: {
             googleId: profile.sub,
+            // Revoga eventual senha pré-cadastrada sem verificação de e-mail para evitar account takeover
+            passwordHash: null,
             avatarUrl: byEmail.avatarUrl ?? profile.picture ?? null,
             name: byEmail.name ?? profile.name ?? null,
           },

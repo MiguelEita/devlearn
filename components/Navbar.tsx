@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Flame, Terminal, Zap } from "lucide-react";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +11,10 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 import { DiscordLogo } from "@/components/DiscordIcon";
+import { NotificationBell } from "@/components/NotificationBell";
 
 async function NavbarRightSection() {
+  await connection();
   const user = await getCurrentUser();
 
   if (!user) {
@@ -43,9 +46,15 @@ async function NavbarRightSection() {
     );
   }
 
+  const unreadNotifications = await prisma.notification.count({
+    where: { userId: user.id, read: false },
+  });
+
   return (
     <div className="flex items-center gap-1.5 sm:gap-2">
       <GlobalSearch />
+
+      <NotificationBell initialUnreadCount={unreadNotifications} />
 
       <a
         href={DISCORD_INVITE_URL}
@@ -107,6 +116,7 @@ async function NavbarRightSection() {
 }
 
 async function AuthenticatedNavLinks() {
+  await connection();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -132,8 +142,8 @@ function RightSkeleton() {
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm print:hidden">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Link href="/" className="group flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ember text-[#100F0E] transition group-hover:bg-ember-hover">
@@ -144,14 +154,25 @@ export function Navbar() {
             </span>
           </Link>
 
-          <Suspense fallback={<div className="h-8 w-28 sm:w-44" aria-hidden="true" />}>
-            <AuthenticatedNavLinks />
-          </Suspense>
+          <div className="hidden md:block">
+            <Suspense fallback={<div className="h-8 w-44" aria-hidden="true" />}>
+              <AuthenticatedNavLinks />
+            </Suspense>
+          </div>
         </div>
 
         <Suspense fallback={<RightSkeleton />}>
           <NavbarRightSection />
         </Suspense>
+      </div>
+
+      {/* Barra de navegação secundária limpa em telas mobile (evita overflow horizontal) */}
+      <div className="overflow-x-auto border-t border-line/70 px-3 py-1.5 md:hidden">
+        <div className="mx-auto flex w-max items-center justify-center">
+          <Suspense fallback={<div className="h-8 w-48" aria-hidden="true" />}>
+            <AuthenticatedNavLinks />
+          </Suspense>
+        </div>
       </div>
     </header>
   );

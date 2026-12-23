@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +19,7 @@ import {
   Rocket,
   RotateCcw,
   Skull,
+  Sparkles,
   Terminal,
   X,
   XCircle,
@@ -28,6 +29,7 @@ import {
   getCareerRank,
   getTicketsForTrack,
   runTicketTests,
+  type CareerRankInfo,
   type OfficeTicket,
   type OfficeTrackSlug,
   type TicketDifficulty,
@@ -43,6 +45,7 @@ import { OfficeScene2D } from "@/components/OfficeScene2D";
 import { TicketLivePreview } from "@/components/TicketLivePreview";
 import { PixelNpcSprite } from "@/components/PixelSprites";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
+import { CareerBadge } from "@/components/CareerBadge";
 
 interface OfficeModeClientProps {
   activeTrack: {
@@ -137,6 +140,31 @@ export function OfficeModeClient({
   const recentDefeatIndicesRef = useRef<number[]>([]);
   const [strikeWarning, setStrikeWarning] = useState<OfficeWarningMessage | null>(null);
   const [defeatModal, setDefeatModal] = useState<OfficeDefeatMessage | null>(null);
+  const [promotionModal, setPromotionModal] = useState<CareerRankInfo | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setDefeatModal(null);
+      setPromotionModal(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!defeatModal && !promotionModal) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (promotionModal) setPromotionModal(null);
+        else if (defeatModal) setDefeatModal(null);
+      }
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [defeatModal, promotionModal]);
 
   // Sincroniza vidas e chamados entregues quando o servidor entrega novos props (ex: após recuperar vida pela Navbar)
   const completedPropKey = [...initialCompletedCodes].sort().join(",");
@@ -155,7 +183,7 @@ export function OfficeModeClient({
   const completedInTrackCount = Array.from(completedCodes).filter((code) =>
     trackTicketCodes.has(code)
   ).length;
-  const career = getCareerRank(completedInTrackCount);
+  const career = getCareerRank(completedCodes.size);
   const isBlocked = lives <= 0;
   const isActiveTicketDone = completedCodes.has(activeTicket.code);
 
@@ -214,6 +242,8 @@ export function OfficeModeClient({
         xpEarned?: number;
         npcSpeech?: string;
         message?: string;
+        error?: string;
+        promotedTo?: CareerRankInfo | null;
         evaluation?: {
           allPassed: boolean;
           compileError: string | null;
@@ -233,11 +263,21 @@ export function OfficeModeClient({
         setLives(data.user.lives);
       }
 
-      if (res.status === 403) {
+      if (res.status === 403 && data.error === "NO_LIVES") {
         setLives(0);
         setMissionState("failed");
         setStrikeWarning(null);
         triggerDefeatScreen();
+        return;
+      }
+
+      if (!res.ok) {
+        setMissionState("failed");
+        setCustomNpcSpeech(
+          data.error ||
+            data.message ||
+            "Não foi possível concluir o deploy agora. Verifique sua trilha ativa e tente novamente."
+        );
         return;
       }
 
@@ -248,6 +288,9 @@ export function OfficeModeClient({
         setDefeatModal(null);
         setLastXpEarned(data.xpEarned ?? 0);
         setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.successSpeech);
+        if (data.promotedTo) {
+          setPromotionModal(data.promotedTo);
+        }
         router.refresh();
       } else {
         setMissionState("failed");
@@ -322,7 +365,10 @@ export function OfficeModeClient({
             </span>
             <Briefcase className="h-4 w-4 text-ember" />
           </div>
-          <p className="mt-1.5 text-lg font-bold text-ink">{career.role}</p>
+          <div className="mt-1.5 flex items-center gap-2">
+            <p className="text-lg font-bold text-ink">{career.role}</p>
+            <CareerBadge completedTickets={completedCodes.size} compact />
+          </div>
           <p className="mt-0.5 text-xs text-ink-muted">
             {career.nextRole
               ? career.neededForNext === 1
@@ -927,6 +973,74 @@ export function OfficeModeClient({
         </div>,
         document.body
       )}
+      {/* Modal Animado de Promoção de Cargo */}
+      {promotionModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="office-promotion-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPromotionModal(null);
+            }}
+          >
+            <div className="animate-bubble-pop relative my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-ochre/70 bg-[#161411] shadow-2xl">
+              <button
+                type="button"
+                onClick={() => setPromotionModal(null)}
+                aria-label="Fechar promoção"
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-muted transition hover:bg-elevated hover:text-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="border-b border-ochre/35 bg-ochre/15 px-6 py-4">
+                <div className="flex items-center gap-2 font-mono text-[11px] font-extrabold uppercase tracking-widest text-ochre">
+                  <Sparkles className="h-4 w-4" />
+                  <span>PROMOÇÃO APROVADA • RH DEVLEARN</span>
+                </div>
+                <h2
+                  id="office-promotion-title"
+                  className="mt-1 font-mono text-2xl font-extrabold tracking-tight text-ink"
+                >
+                  {promotionModal.role}
+                </h2>
+              </div>
+
+              <div className="space-y-5 p-6">
+                <div className="flex items-center gap-4 rounded-xl border border-line-active bg-surface p-4">
+                  <div className="shrink-0 rounded-xl border border-ochre/35 bg-[#1D1912] p-2">
+                    <PixelNpcSprite
+                      npcId={activeTicket.npc.id}
+                      stepFrame={1}
+                      facing="right"
+                      size={68}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <CareerBadge completedTickets={completedCodes.size} />
+                    <p className="font-mono text-xs leading-relaxed text-ink">
+                      &ldquo;{promotionModal.promotionSpeech}&rdquo;
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPromotionModal(null)}
+                    className="rounded-lg bg-ochre px-5 py-2.5 text-xs font-bold text-[#100F0E] transition hover:brightness-110"
+                  >
+                    Assumir Novo Cargo!
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

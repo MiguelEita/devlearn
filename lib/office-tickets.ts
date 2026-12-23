@@ -751,39 +751,73 @@ export function getTicketByCode(code: string): OfficeTicket | undefined {
   return OFFICE_TICKETS.find((t) => t.code === code);
 }
 
-export function getCareerRank(completedTicketsCount: number): {
+export interface CareerRankInfo {
+  level: 1 | 2 | 3 | 4 | 5;
   role: string;
+  shortBadge: string;
+  accent: "muted" | "sage" | "ochre" | "ember" | "violet";
   nextRole: string | null;
   neededForNext: number;
-} {
-  if (completedTicketsCount >= 6) {
-    return { role: "Staff Engineer / Tech Lead", nextRole: null, neededForNext: 0 };
-  }
-  if (completedTicketsCount >= 4) {
+  promotionSpeech: string;
+}
+
+export function getCareerRank(completedTicketsCount: number): CareerRankInfo {
+  if (completedTicketsCount >= 10) {
     return {
-      role: "Dev Sênior",
-      nextRole: "Staff Engineer",
-      neededForNext: 6 - completedTicketsCount,
+      level: 5,
+      role: "Tech Lead",
+      shortBadge: "TECH LEAD",
+      accent: "violet",
+      nextRole: null,
+      neededForNext: 0,
+      promotionSpeech:
+        "Parabéns! Você dominou a produção em múltiplas frentes e acaba de ser promovido(a) a Tech Lead da DevLearn Studio!",
     };
   }
-  if (completedTicketsCount >= 2) {
+  if (completedTicketsCount >= 6) {
     return {
+      level: 4,
+      role: "Dev Sênior",
+      shortBadge: "SÊNIOR",
+      accent: "ember",
+      nextRole: "Tech Lead",
+      neededForNext: 10 - completedTicketsCount,
+      promotionSpeech:
+        "Entrega impecável! O RH aprovou sua promoção para Dev Sênior — agora seu crachá brilha no Ranking e no Perfil!",
+    };
+  }
+  if (completedTicketsCount >= 3) {
+    return {
+      level: 3,
       role: "Dev Pleno",
+      shortBadge: "PLENO",
+      accent: "ochre",
       nextRole: "Dev Sênior",
-      neededForNext: 4 - completedTicketsCount,
+      neededForNext: 6 - completedTicketsCount,
+      promotionSpeech:
+        "Mandou muito bem nos chamados! Você subiu para Dev Pleno — já dá pra liderar deploys mais pesados!",
     };
   }
   if (completedTicketsCount >= 1) {
     return {
+      level: 2,
       role: "Dev Júnior",
+      shortBadge: "JÚNIOR",
+      accent: "sage",
       nextRole: "Dev Pleno",
-      neededForNext: 2 - completedTicketsCount,
+      neededForNext: 3 - completedTicketsCount,
+      promotionSpeech:
+        "Primeiro deploy em produção aprovado! Bem-vindo(a) oficialmente ao time como Dev Júnior!",
     };
   }
   return {
+    level: 1,
     role: "Estagiário(a)",
+    shortBadge: "ESTAGIÁRIO",
+    accent: "muted",
     nextRole: "Dev Júnior",
     neededForNext: 1,
+    promotionSpeech: "Entregue seu primeiro chamado para garantir a efetivação como Dev Júnior!",
   };
 }
 

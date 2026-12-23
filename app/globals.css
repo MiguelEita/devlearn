@@ -159,3 +159,13 @@ body {
 .animate-xp-float {
   animation: xp-float 1.8s ease-out forwards;
 }
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    background: #100f0e !important;
+  }
+}

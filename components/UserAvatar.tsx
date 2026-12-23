@@ -78,6 +78,7 @@ export function UserAvatar({
       <img
         src={trimmedUrl}
         alt={altLabel}
+        referrerPolicy="no-referrer"
         onError={() => setFailedUrl(trimmedUrl)}
         className={`${dims.box} shrink-0 object-cover ring-1 ${preset.ring} ${className}`}
       />

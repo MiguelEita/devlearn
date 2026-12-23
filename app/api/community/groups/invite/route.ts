@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
 
     const group = await prisma.group.findUnique({
       where: { id: groupId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!group) {
       return NextResponse.json({ error: "Grupo não encontrado." }, { status: 404 });
@@ -51,14 +52,15 @@ export async function POST(request: Request) {
 
     let targetUser = null;
     if (typeof body?.userId === "string" && body.userId.trim()) {
-      targetUser = await prisma.user.findUnique({
-        where: { id: body.userId.trim() },
+      targetUser = await prisma.user.findFirst({
+        where: { id: body.userId.trim(), isBanned: false },
         select: { id: true, name: true, username: true },
       });
     } else if (typeof body?.username === "string" && body.username.trim()) {
       const cleaned = body.username.trim().replace(/^@+/, "");
       targetUser = await prisma.user.findFirst({
         where: {
+          isBanned: false,
           username: { equals: cleaned, mode: "insensitive" },
         },
         select: { id: true, name: true, username: true },
@@ -101,7 +103,17 @@ export async function POST(request: Request) {
       },
     });
 
+    await createNotification({
+      userId: targetUser.id,
+      actorId: currentUser.id,
+      type: "GROUP_INVITE",
+      title: `Você entrou no grupo ${group.name}`,
+      body: `@${currentUser.username} convidou você para a comunidade privada "${group.name}".`,
+      href: `/community/groups/${group.id}`,
+    });
+
     revalidatePath("/community");
+    revalidatePath(`/community/groups/${group.id}`);
 
     return NextResponse.json(
       {

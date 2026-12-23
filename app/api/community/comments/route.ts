@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { isUserAdmin } from "@/lib/site-config";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
 
     const post = await prisma.post.findUnique({
       where: { id: postId },
-      select: { id: true, groupId: true },
+      select: { id: true, groupId: true, authorId: true },
     });
     if (!post) {
       return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
@@ -63,6 +64,17 @@ export async function POST(request: Request) {
         },
       },
     });
+
+    if (post.authorId !== user.id) {
+      await createNotification({
+        userId: post.authorId,
+        actorId: user.id,
+        type: "COMMENT",
+        title: `@${user.username} comentou no seu post`,
+        body: content.slice(0, 140),
+        href: post.groupId ? `/community/groups/${post.groupId}` : "/community",
+      });
+    }
 
     revalidatePath("/community");
     if (post.groupId) {

@@ -2,16 +2,41 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
-import { getTicketByCode } from "@/lib/office-tickets";
+import {
+  getCareerRank,
+  getTicketByCode,
+  resolveOfficeTrackSlug,
+} from "@/lib/office-tickets";
 import { runTicketTestsOnServer } from "@/lib/server-ticket-runner";
 import { calculateUserStreak } from "@/lib/streak";
+import { createNotification } from "@/lib/notifications";
+
+const MAX_TICKET_BODY_BYTES = 32_768;
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => null)) as {
-      ticketCode?: unknown;
-      code?: unknown;
-    } | null;
+    const contentLength = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(contentLength) && contentLength > MAX_TICKET_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload muito grande. Reduza o tamanho do código enviado." },
+        { status: 413 }
+      );
+    }
+
+    const rawText = await request.text().catch(() => "");
+    if (rawText.length > MAX_TICKET_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload muito grande. Reduza o tamanho do código enviado." },
+        { status: 413 }
+      );
+    }
+
+    let body: { ticketCode?: unknown; code?: unknown } | null = null;
+    try {
+      body = JSON.parse(rawText) as { ticketCode?: unknown; code?: unknown };
+    } catch {
+      body = null;
+    }
 
     const ticketCode = typeof body?.ticketCode === "string" ? body.ticketCode.trim() : "";
     const code = typeof body?.code === "string" ? body.code : "";
@@ -33,6 +58,27 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Você precisa estar autenticado para fazer deploy." },
         { status: 401 }
+      );
+    }
+
+    // Trava server-side: o chamado precisa pertencer à trilha ativa atual do usuário
+    if (!user.activeTrackId) {
+      return NextResponse.json(
+        { error: "Escolha uma trilha ativa antes de resolver chamados no Escritório." },
+        { status: 403 }
+      );
+    }
+    const activeTrack = await prisma.track.findUnique({
+      where: { id: user.activeTrackId },
+      select: { slug: true, title: true },
+    });
+    if (!activeTrack || resolveOfficeTrackSlug(activeTrack) !== ticket.trackSlug) {
+      return NextResponse.json(
+        {
+          error:
+            "Este chamado não pertence à sua trilha ativa atual. Troque de trilha no painel principal para acessá-lo.",
+        },
+        { status: 403 }
       );
     }
 
@@ -62,6 +108,11 @@ export async function POST(request: Request) {
     if (evaluation.allPassed) {
       const now = new Date();
       const result = await prisma.$transaction(async (tx) => {
+        const prevCount = await tx.ticketCompletion.count({
+          where: { userId: user.id },
+        });
+        const careerBefore = getCareerRank(prevCount);
+
         // Inserção atômica: evita XP duplicado ou erro P2002 em cliques concorrentes
         const inserted = await tx.ticketCompletion.createMany({
           data: [
@@ -78,6 +129,10 @@ export async function POST(request: Request) {
         const newlyCompleted = inserted.count === 1;
         const alreadyCompleted = !newlyCompleted;
         const xpEarned = newlyCompleted ? ticket.xpReward : 0;
+        const newCount = newlyCompleted ? prevCount + 1 : prevCount;
+        const careerAfter = getCareerRank(newCount);
+        const promotedTo =
+          newlyCompleted && careerAfter.level > careerBefore.level ? careerAfter : null;
 
         if (newlyCompleted) {
           const nextStreak = await calculateUserStreak(tx, user.id, [], now);
@@ -89,11 +144,31 @@ export async function POST(request: Request) {
               streak: nextStreak,
             },
           });
-          return { updatedUser, xpEarned, alreadyCompleted };
+
+          if (promotedTo) {
+            await createNotification(
+              {
+                userId: user.id,
+                type: "PROMOTION",
+                title: `Promoção: ${promotedTo.role}!`,
+                body: promotedTo.promotionSpeech,
+                href: "/office",
+              },
+              tx
+            );
+          }
+
+          return { updatedUser, xpEarned, alreadyCompleted, careerAfter, promotedTo };
         }
 
         const freshUser = (await tx.user.findUnique({ where: { id: user.id } })) ?? user;
-        return { updatedUser: freshUser, xpEarned: 0, alreadyCompleted };
+        return {
+          updatedUser: freshUser,
+          xpEarned: 0,
+          alreadyCompleted,
+          careerAfter,
+          promotedTo: null,
+        };
       });
 
       revalidatePath("/");
@@ -105,6 +180,8 @@ export async function POST(request: Request) {
         deployed: true,
         alreadyCompleted: result.alreadyCompleted,
         xpEarned: result.xpEarned,
+        careerRank: result.careerAfter,
+        promotedTo: result.promotedTo,
         evaluation,
         npcSpeech: ticket.npc.successSpeech,
         user: {

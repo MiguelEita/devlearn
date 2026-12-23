@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import { calculateUserStreak } from "@/lib/streak";
@@ -19,7 +20,9 @@ async function loadCurrentUser(): Promise<User | null> {
     if (rawSession) {
       activeUserId = verifySessionToken(rawSession);
     }
-  } catch {
+  } catch (err) {
+    // Propaga sinais internos de bailout do Next.js 16 (cacheComponents / dynamic rendering)
+    unstable_rethrow(err);
     return null;
   }
 
@@ -35,8 +38,8 @@ async function loadCurrentUser(): Promise<User | null> {
     return null;
   }
 
-  // Garante privilégio ADMIN automático para e-mails administradores configurados
-  if (user.role !== Role.ADMIN && isAdminEmail(user.email)) {
+  // Só promove automaticamente por e-mail se a conta foi verificada via Google OAuth
+  if (user.role !== Role.ADMIN && user.googleId && isAdminEmail(user.email)) {
     await prisma.user.update({
       where: { id: user.id },
       data: { role: Role.ADMIN },

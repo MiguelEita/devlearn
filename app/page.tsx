@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import {
   ArrowRight,
   Award,
@@ -17,6 +18,12 @@ import {
   getTicketsForTrack,
   resolveOfficeTrackSlug,
 } from "@/lib/office-tickets";
+import { getDailyQuestsForUser } from "@/lib/daily-quests";
+import {
+  DAILY_CHALLENGE_XP,
+  getDailyChallengeForDate,
+  getTodayDateKey,
+} from "@/lib/daily-challenges";
 import { GenerateTrackModal } from "@/components/GenerateTrackModal";
 import {
   TracksExplorer,
@@ -24,6 +31,9 @@ import {
 } from "@/components/TracksExplorer";
 import { PixelNpcSprite, PixelPlayerDesk } from "@/components/PixelSprites";
 import { AuthScreen } from "@/components/AuthScreen";
+import { DailyQuestsCard } from "@/components/DailyQuestsCard";
+import { DailyBugCard } from "@/components/DailyBugCard";
+import { CareerBadge } from "@/components/CareerBadge";
 
 const COLOR_HEX_MAP: Record<string, string> = {
   ember: "#E05A47",
@@ -40,6 +50,7 @@ async function DashboardContent({
 }: {
   searchParams: Promise<{ mode?: string; authError?: string }>;
 }) {
+  await connection();
   const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
 
   if (!user) {
@@ -55,7 +66,18 @@ async function DashboardContent({
     );
   }
 
-  const [rawTracks, progressList, ticketCompletions] = await Promise.all([
+  const todayKey = getTodayDateKey();
+  const todayBugChallenge = getDailyChallengeForDate(todayKey);
+
+  const [
+    rawTracks,
+    progressList,
+    ticketCompletions,
+    dailyQuestsData,
+    todayBugAttempt,
+    todayBugTopThree,
+    todayBugTotalParticipants,
+  ] = await Promise.all([
     prisma.track.findMany({
       orderBy: [{ isAiGenerated: "asc" }, { createdAt: "asc" }],
       include: {
@@ -84,6 +106,33 @@ async function DashboardContent({
       where: { userId: user.id },
       select: { ticketCode: true },
     }),
+    getDailyQuestsForUser(prisma, user.id),
+    prisma.dailyChallengeAttempt.findUnique({
+      where: { userId_dateKey: { userId: user.id, dateKey: todayKey } },
+      select: { correct: true },
+    }),
+    prisma.dailyChallengeAttempt.findMany({
+      where: { dateKey: todayKey, correct: true, user: { isBanned: false } },
+      orderBy: [{ timeMs: "asc" }, { createdAt: "asc" }],
+      take: 3,
+      select: {
+        timeMs: true,
+        xpEarned: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            name: true,
+            avatarUrl: true,
+            avatarColor: true,
+            avatarIcon: true,
+          },
+        },
+      },
+    }),
+    prisma.dailyChallengeAttempt.count({
+      where: { dateKey: todayKey },
+    }),
   ]);
 
   const completedLessonIds = new Set(progressList.map((p) => p.lessonId));
@@ -100,9 +149,7 @@ async function DashboardContent({
   const openTicketsCount = activeTrackRow
     ? Math.max(0, activeOfficeTickets.length - completedInActiveOffice)
     : 6;
-  const career = getCareerRank(
-    activeTrackRow ? completedInActiveOffice : ticketCompletions.length
-  );
+  const career = getCareerRank(ticketCompletions.length);
   const shirtHex = COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A";
 
   const tracks: DashboardTrackItem[] = rawTracks.map((track) => ({
@@ -147,9 +194,7 @@ async function DashboardContent({
                 <Gamepad2 className="h-3.5 w-3.5" />
                 MODO EMPRESA 2D
               </span>
-              <span className="rounded-md border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] text-ink-muted">
-                Cargo: {career.role}
-              </span>
+              <CareerBadge completedTickets={ticketCompletions.length} />
               <span className="rounded-md border border-ochre/35 bg-ochre/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ochre">
                 {openTicketsCount} {openTicketsCount === 1 ? "chamado aberto" : "chamados abertos"}
               </span>
@@ -216,7 +261,10 @@ async function DashboardContent({
             </span>
             <Award className="h-4 w-4 text-ember" />
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-ink">Nível {userLevel}</p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-ink">
+            Nível {userLevel}{" "}
+            <span className="text-xs font-mono font-semibold text-ember">• {career.role}</span>
+          </p>
           <p className="mt-1 text-xs text-ink-muted">
             <span className="font-mono font-semibold text-ink">{user.xp} XP</span> totais •{" "}
             <span className="font-mono text-sage">+{user.weeklyXp}</span> na semana
@@ -267,7 +315,40 @@ async function DashboardContent({
         </Link>
       </div>
 
+      {/* Missões Diárias + Bug do Dia (Desafio Global) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <DailyQuestsCard initialQuests={dailyQuestsData.quests} />
+        </div>
+        <div className="lg:col-span-5">
+          <DailyBugCard
+            initialSummary={{
+              dateKey: todayKey,
+              title: todayBugChallenge.title,
+              category: todayBugChallenge.category,
+              difficulty: todayBugChallenge.difficulty,
+              xpReward: DAILY_CHALLENGE_XP,
+              alreadySolved: Boolean(todayBugAttempt),
+              wasCorrect: Boolean(todayBugAttempt?.correct),
+              totalParticipants: todayBugTotalParticipants,
+              topThree: todayBugTopThree.map((r, idx) => ({
+                rank: idx + 1,
+                userId: r.user.id,
+                username: r.user.username,
+                name: r.user.name,
+                avatarUrl: r.user.avatarUrl,
+                avatarColor: r.user.avatarColor,
+                avatarIcon: r.user.avatarIcon,
+                timeMs: r.timeMs,
+                xpEarned: r.xpEarned,
+              })),
+            }}
+          />
+        </div>
+      </div>
+
       {/* Explorador de Trilhas */}
+      <div id="trilhas" className="scroll-mt-24">
       {tracks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line-active bg-surface p-10 text-center">
           <Terminal className="mx-auto mb-3 h-7 w-7 text-ember" />
@@ -283,6 +364,7 @@ async function DashboardContent({
       ) : (
         <TracksExplorer tracks={tracks} activeTrackId={user.activeTrackId ?? null} />
       )}
+      </div>
     </div>
   );
 }

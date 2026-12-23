@@ -2,14 +2,19 @@ import {
   Award,
   BookOpen,
   Brain,
+  Briefcase,
+  Bug,
   CalendarDays,
   CheckCircle2,
+  Code2,
   Crown,
   Flame,
   Lock,
   MessageSquare,
   Rocket,
   Shield,
+  Swords,
+  Terminal,
   Users,
 } from "lucide-react";
 import type {
@@ -84,6 +89,18 @@ function BadgeGlyph({
       return <Users className={className} />;
     case "message":
       return <MessageSquare className={className} />;
+    case "swords":
+      return <Swords className={className} />;
+    case "bug":
+      return <Bug className={className} />;
+    case "award":
+      return <Award className={className} />;
+    case "code":
+      return <Code2 className={className} />;
+    case "terminal":
+      return <Terminal className={className} />;
+    case "briefcase":
+      return <Briefcase className={className} />;
   }
 }
 

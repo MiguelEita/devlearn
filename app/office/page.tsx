@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveOfficeTrackSlug } from "@/lib/office-tickets";
@@ -17,6 +18,7 @@ const COLOR_HEX_MAP: Record<string, string> = {
 };
 
 async function OfficeContent() {
+  await connection();
   const user = await getCurrentUser();
 
   if (!user) {

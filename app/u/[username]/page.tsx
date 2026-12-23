@@ -22,7 +22,15 @@ async function PublicProfileContent({
   }
 
   const { username: rawUsername } = await params;
-  const cleanUsername = decodeURIComponent(rawUsername).replace(/^@+/, "").trim();
+  let cleanUsername = "";
+  try {
+    cleanUsername = decodeURIComponent(rawUsername).replace(/^@+/, "").trim();
+  } catch {
+    notFound();
+  }
+  if (!cleanUsername) {
+    notFound();
+  }
 
   const targetUser = await prisma.user.findFirst({
     where: {
@@ -58,12 +66,16 @@ async function PublicProfileContent({
     groupsCount,
     postRows,
     commentRows,
-    logicTrack,
+    allTracks,
+    duelWinsCount,
+    dailyBugWinsCount,
+    certificates,
     viewerFriendship,
   ] = await Promise.all([
     prisma.userProgress.findMany({
       where: { userId: targetUser.id, completed: true },
       select: {
+        lessonId: true,
         completedAt: true,
         lesson: {
           select: {
@@ -112,12 +124,33 @@ async function PublicProfileContent({
         },
       },
     }),
-    prisma.track.findUnique({
-      where: { slug: "logica-de-programacao" },
+    prisma.track.findMany({
+      where: { isAiGenerated: false },
+      orderBy: { createdAt: "asc" },
       select: {
+        id: true,
+        title: true,
+        slug: true,
         modules: {
-          select: { _count: { select: { lessons: true } } },
+          select: {
+            lessons: { select: { id: true } },
+          },
         },
+      },
+    }),
+    prisma.duel.count({
+      where: { winnerId: targetUser.id, status: "COMPLETED" },
+    }),
+    prisma.dailyChallengeAttempt.count({
+      where: { userId: targetUser.id, correct: true },
+    }),
+    prisma.certificate.findMany({
+      where: { userId: targetUser.id },
+      orderBy: { issuedAt: "desc" },
+      select: {
+        trackId: true,
+        code: true,
+        issuedAt: true,
       },
     }),
     viewer.id !== targetUser.id
@@ -133,21 +166,55 @@ async function PublicProfileContent({
       : Promise.resolve(null),
   ]);
 
-  const logicTotalCount =
-    logicTrack?.modules.reduce((acc, m) => acc + m._count.lessons, 0) ?? 0;
-  const logicCompletedCount = progressRows.filter(
-    (p) => p.lesson.module.track.slug === "logica-de-programacao"
-  ).length;
+  const completedLessonSet = new Set(progressRows.map((p) => p.lessonId));
+  const certByTrackId = new Map(certificates.map((c) => [c.trackId, c]));
+
+  const countTrackLessons = (slug: string) => {
+    const t = allTracks.find((row) => row.slug === slug);
+    return t ? t.modules.reduce((acc, m) => acc + m.lessons.length, 0) : 0;
+  };
+  const countTrackCompleted = (slug: string) =>
+    progressRows.filter((p) => p.lesson.module.track.slug === slug).length;
+
+  const logicTotalCount = countTrackLessons("logica-de-programacao");
+  const logicCompletedCount = countTrackCompleted("logica-de-programacao");
+  const pythonTotalCount = countTrackLessons("python-do-zero");
+  const pythonCompletedCount = countTrackCompleted("python-do-zero");
+  const jsTotalCount = countTrackLessons("fundamentos-de-javascript");
+  const jsCompletedCount = countTrackCompleted("fundamentos-de-javascript");
+
+  const certificateTracks = allTracks.map((t) => {
+    const lessonIds = t.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const completedLessons = lessonIds.filter((id) => completedLessonSet.has(id)).length;
+    const cert = certByTrackId.get(t.id) ?? null;
+    return {
+      trackId: t.id,
+      trackTitle: t.title,
+      totalLessons: lessonIds.length,
+      completedLessons,
+      eligible: lessonIds.length > 0 && completedLessons >= lessonIds.length,
+      certificateCode: cert?.code ?? null,
+      issuedAt: cert?.issuedAt.toISOString() ?? null,
+    };
+  });
 
   const achievements = computeUserAchievements({
     completedLessonsCount: progressRows.length,
     logicCompletedCount,
     logicTotalCount,
+    pythonCompletedCount,
+    pythonTotalCount,
+    jsCompletedCount,
+    jsTotalCount,
     completedTicketCodes: ticketRows.map((t) => t.ticketCode),
     streak: targetUser.streak,
     friendsCount,
     groupsCount,
     postsCount: postRows.length,
+    commentsCount: commentRows.length,
+    duelWinsCount,
+    dailyBugWinsCount,
+    certificatesCount: certificates.length,
   });
 
   const activityTimestamps: Date[] = [];
@@ -171,6 +238,7 @@ async function PublicProfileContent({
       initialIsFriend={Boolean(viewerFriendship)}
       achievements={achievements}
       activityCalendar={activityCalendar}
+      certificateTracks={certificateTracks}
       posts={postRows.map((p) => ({
         id: p.id,
         content: p.content,

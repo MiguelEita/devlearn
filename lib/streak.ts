@@ -104,7 +104,7 @@ export async function calculateUserStreak(
   extraDates: Date[] = [],
   now = new Date()
 ): Promise<number> {
-  const [lessonDates, ticketDates] = await Promise.all([
+  const [lessonDates, ticketDates, dailyBugDates] = await Promise.all([
     db.userProgress.findMany({
       where: {
         userId,
@@ -117,6 +117,10 @@ export async function calculateUserStreak(
       where: { userId },
       select: { completedAt: true },
     }),
+    db.dailyChallengeAttempt.findMany({
+      where: { userId, correct: true },
+      select: { createdAt: true },
+    }),
   ]);
 
   const allDates: Date[] = [...extraDates];
@@ -125,6 +129,9 @@ export async function calculateUserStreak(
   }
   for (const row of ticketDates) {
     allDates.push(row.completedAt);
+  }
+  for (const row of dailyBugDates) {
+    allDates.push(row.createdAt);
   }
 
   return computeStreakFromDates(allDates, now);

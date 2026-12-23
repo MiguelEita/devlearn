@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { getWeeklyLeague } from "@/lib/avatar-presets";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CareerBadge } from "@/components/CareerBadge";
 
 export interface RankedPlayer {
   id: string;
@@ -34,6 +35,7 @@ export interface RankedPlayer {
   weeklyXp: number;
   streak: number;
   completedLessons: number;
+  completedTickets: number;
   isFriend: boolean;
   isCurrentUser: boolean;
 }
@@ -507,6 +509,7 @@ export function LeaderboardClient({
                                 Você
                               </span>
                             )}
+                            <CareerBadge completedTickets={player.completedTickets} compact />
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                             <span className="truncate font-mono">@{player.username}</span>

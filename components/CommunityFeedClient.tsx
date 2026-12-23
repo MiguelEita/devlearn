@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -147,6 +148,23 @@ export function CommunityFeedClient({
 
   // Modal Detalhes / Membros / Convite do Grupo
   const [activeGroupId, setActiveGroupId] = useState<string | null>(initialOpenGroupId);
+
+  useEffect(() => {
+    if (!createGroupOpen && !activeGroupId) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (createGroupOpen && !creatingGroup) setCreateGroupOpen(false);
+        else if (activeGroupId) setActiveGroupId(null);
+      }
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [createGroupOpen, creatingGroup, activeGroupId]);
   const [inviteSearch, setInviteSearch] = useState("");
   const [inviteBusyUserId, setInviteBusyUserId] = useState<string | null>(null);
   const [inviteFeedback, setInviteFeedback] = useState<{
@@ -898,13 +916,20 @@ export function CommunityFeedClient({
       </div>
 
       {/* Modal: Criar Novo Grupo */}
-      {createGroupOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="relative w-full max-w-lg rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
+      {createGroupOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !creatingGroup) {
+                setCreateGroupOpen(false);
+              }
+            }}
+          >
+            <div className="relative my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => !creatingGroup && setCreateGroupOpen(false)}
@@ -1027,17 +1052,25 @@ export function CommunityFeedClient({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal: Detalhes do Grupo, Lista de Membros & Convidar Pessoas */}
-      {activeGroup && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl">
+      {activeGroup &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setActiveGroupId(null);
+              }
+            }}
+          >
+            <div className="relative my-auto flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-line p-5">
               <div>
                 <div className="flex items-center gap-2">
@@ -1255,7 +1288,8 @@ export function CommunityFeedClient({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

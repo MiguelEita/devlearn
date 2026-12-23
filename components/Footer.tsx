@@ -5,7 +5,7 @@ import { DiscordLogo } from "@/components/DiscordIcon";
 
 export function Footer() {
   return (
-    <footer className="mt-12 border-t border-line bg-surface/60">
+    <footer className="mt-12 border-t border-line bg-surface/60 print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:px-6">
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
           <span className="inline-flex items-center gap-1.5 font-semibold text-ink">

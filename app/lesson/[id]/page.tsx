@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { ArrowLeft, Lock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
@@ -12,6 +13,7 @@ async function LessonLoader({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");

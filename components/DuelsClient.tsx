@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -102,6 +103,26 @@ export function DuelsClient({
 
   // Estado da Arena X1 (Modal interativo de 5 questões cronometradas)
   const [playingDuelId, setPlayingDuelId] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setPlayingDuelId(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playingDuelId) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setPlayingDuelId(null);
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [playingDuelId]);
   const [loadingArena, setLoadingArena] = useState(false);
   const [arenaError, setArenaError] = useState<string | null>(null);
   const [arenaMeta, setArenaMeta] = useState<{
@@ -631,13 +652,20 @@ export function DuelsClient({
       </section>
 
       {/* Modal Interativo da Arena X1 (5 Questões Cronometradas) */}
-      {playingDuelId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line-active bg-surface p-6 shadow-2xl">
+      {playingDuelId &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !submitting) {
+                setPlayingDuelId(null);
+              }
+            }}
+          >
+            <div className="relative my-auto max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line-active bg-surface p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => setPlayingDuelId(null)}
@@ -827,7 +855,8 @@ export function DuelsClient({
               </div>
             ) : null}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

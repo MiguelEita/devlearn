@@ -48,10 +48,10 @@ const dict = () => ({});
 const __pyIn = (needle, container) => {
   if (typeof container === "string") return container.includes(String(needle));
   if (Array.isArray(container)) return container.includes(needle);
-  if (container && typeof container === "object") return Object.prototype.hasOwnProperty.call(container, needle);
+  if (container && typeof container === "object") return Object.hasOwn(container, needle);
   return false;
 };
-const __pyGet = (obj, key, defVal = null) => (obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : defVal);
+const __pyGet = (obj, key, defVal = null) => (obj && Object.hasOwn(obj, key) ? obj[key] : defVal);
 const __pyItems = (obj) => Object.entries(obj || {});
 const __pyKeys = (obj) => Object.keys(obj || {});
 const __pyValues = (obj) => Object.values(obj || {});
@@ -81,14 +81,22 @@ function stripInlineComment(line: string): string {
   return line;
 }
 
-function transformPythonExpr(expr: string): string {
+const MAX_EXPR_DEPTH = 4;
+const MAX_PYTHON_LINES = 250;
+
+function transformPythonExpr(expr: string, depth = 0): string {
+  if (depth > MAX_EXPR_DEPTH) {
+    throw new Error("Expressão Python muito aninhada.");
+  }
   // Protege literais de string durante substituições
   const strings: string[] = [];
   let s = expr.replace(/(f?)(["'])((?:\\.|(?!\2).)*)\2/g, (_m, fPrefix, quote, inner) => {
     const token = `__STR_${strings.length}__`;
     if (fPrefix === "f") {
-      const converted = inner.replace(/\{([^}]+)\}/g, (_fm: string, innerExpr: string) => {
-        return "${" + transformPythonExpr(innerExpr) + "}";
+      // Escapa crases e ${ literais antes de interpolar {expr}
+      const safeInner = String(inner).replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+      const converted = safeInner.replace(/\{([^}]+)\}/g, (_fm: string, innerExpr: string) => {
+        return "${" + transformPythonExpr(innerExpr, depth + 1) + "}";
       });
       strings.push("`" + converted + "`");
     } else {
@@ -155,7 +163,13 @@ function transformPythonExpr(expr: string): string {
 }
 
 export function transpilePythonSubsetToJs(pythonCode: string): string {
+  if (pythonCode.length > 8000) {
+    throw new Error("Código Python excede o limite de 8000 caracteres.");
+  }
   const rawLines = pythonCode.replace(/\r\n/g, "\n").replace(/\t/g, "    ").split("\n");
+  if (rawLines.length > MAX_PYTHON_LINES) {
+    throw new Error(`Código Python excede o limite de ${MAX_PYTHON_LINES} linhas.`);
+  }
   const out: string[] = [PYTHON_RUNTIME_PRELUDE];
   const indentStack: number[] = [0];
   const declaredVarsByScope: Array<Set<string>> = [new Set()];
@@ -178,19 +192,22 @@ export function transpilePythonSubsetToJs(pythonCode: string): string {
     closeBlocksTo(indent);
     const pad = " ".repeat(indent);
 
-    // def func(a, b):
+    // def func(a, b): — valida estritamente identificadores simples nos parâmetros
     const defMatch = trimmed.match(/^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*:$/);
     if (defMatch) {
-      const [, fnName, params] = defMatch;
-      out.push(`${pad}function ${fnName}(${params}) {`);
+      const [, fnName, rawParams] = defMatch;
+      const paramNames = rawParams
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean);
+      for (const p of paramNames) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(p)) {
+          throw new Error(`Parâmetro inválido na definição de ${fnName}: "${p}".`);
+        }
+      }
+      out.push(`${pad}function ${fnName}(${paramNames.join(", ")}) {`);
       indentStack.push(indent + 1);
-      const paramSet = new Set(
-        params
-          .split(",")
-          .map((p) => p.split("=")[0].trim())
-          .filter(Boolean)
-      );
-      declaredVarsByScope.push(paramSet);
+      declaredVarsByScope.push(new Set(paramNames));
       continue;
     }
 

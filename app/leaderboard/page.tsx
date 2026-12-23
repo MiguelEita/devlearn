@@ -26,6 +26,7 @@ async function LeaderboardContent() {
           progress: {
             where: { completed: true },
           },
+          ticketCompletions: true,
         },
       },
     },
@@ -52,6 +53,7 @@ async function LeaderboardContent() {
     weeklyXp: u.weeklyXp,
     streak: u.streak,
     completedLessons: u._count.progress,
+    completedTickets: u._count.ticketCompletions,
     isFriend: friendIds.has(u.id),
     isCurrentUser: currentUser ? u.id === currentUser.id : false,
   }));

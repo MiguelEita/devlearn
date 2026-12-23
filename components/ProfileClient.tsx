@@ -32,6 +32,11 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
 import { AchievementsPanel } from "@/components/AchievementsPanel";
 import { SocialLinksBar } from "@/components/SocialLinksBar";
+import { CareerBadge } from "@/components/CareerBadge";
+import {
+  CertificatesSection,
+  type CertificateTrackRow,
+} from "@/components/CertificatesSection";
 import {
   UserActivityFeed,
   type ProfileActivityComment,
@@ -61,6 +66,7 @@ export interface ProfileUserData {
   lives: number;
   maxLives: number;
   completedLessons: number;
+  completedTickets: number;
   friendsCount: number;
 }
 
@@ -83,6 +89,7 @@ interface ProfileClientProps {
   initialFriendIds: string[];
   achievements: AchievementItem[];
   activityCalendar: ActivityCalendarData;
+  certificateTracks: CertificateTrackRow[];
   userPosts: ProfileActivityPost[];
   userComments: ProfileActivityComment[];
   allowAccountSwitch: boolean;
@@ -138,6 +145,7 @@ export function ProfileClient({
   initialFriendIds,
   achievements,
   activityCalendar,
+  certificateTracks,
   userPosts,
   userComments,
   allowAccountSwitch,
@@ -481,6 +489,7 @@ export function ProfileClient({
             <Trophy className="h-3 w-3" />
             {league.name}
           </span>
+          <CareerBadge completedTickets={currentUser.completedTickets} />
           <span className="font-mono">{currentUser.xp} XP totais</span>
           <span>•</span>
           <span>{currentUser.completedLessons} lições concluídas</span>
@@ -585,10 +594,13 @@ export function ProfileClient({
           </div>
 
           {mode === "achievements" && (
-            <AchievementsPanel
-              achievements={achievements}
-              calendar={activityCalendar}
-            />
+            <div className="space-y-6">
+              <CertificatesSection tracks={certificateTracks} canIssue />
+              <AchievementsPanel
+                achievements={achievements}
+                calendar={activityCalendar}
+              />
+            </div>
           )}
 
           {mode === "community" && (

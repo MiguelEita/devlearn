@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -18,14 +19,15 @@ export async function POST(request: Request) {
     let targetUser = null;
 
     if (typeof body?.friendId === "string" && body.friendId.trim()) {
-      targetUser = await prisma.user.findUnique({
-        where: { id: body.friendId.trim() },
+      targetUser = await prisma.user.findFirst({
+        where: { id: body.friendId.trim(), isBanned: false },
         select: { id: true, name: true, username: true },
       });
     } else if (typeof body?.username === "string" && body.username.trim()) {
       const cleaned = body.username.trim().replace(/^@+/, "").toLowerCase();
       targetUser = await prisma.user.findFirst({
         where: {
+          isBanned: false,
           username: {
             equals: cleaned,
             mode: "insensitive",
@@ -99,6 +101,15 @@ export async function POST(request: Request) {
         },
       }),
     ]);
+
+    await createNotification({
+      userId: targetUser.id,
+      actorId: currentUser.id,
+      type: "FOLLOW",
+      title: "Novo amigo no DevLearn!",
+      body: `@${currentUser.username} agora segue você e entrou na sua lista de amigos.`,
+      href: `/u/${currentUser.username}`,
+    });
 
     revalidatePath("/leaderboard");
     revalidatePath("/profile");

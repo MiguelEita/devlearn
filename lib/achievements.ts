@@ -5,7 +5,21 @@ export interface AchievementItem {
   id: string;
   title: string;
   description: string;
-  icon: "book" | "rocket" | "flame" | "crown" | "brain" | "shield" | "users" | "message";
+  icon:
+    | "book"
+    | "rocket"
+    | "flame"
+    | "crown"
+    | "brain"
+    | "shield"
+    | "users"
+    | "message"
+    | "swords"
+    | "bug"
+    | "award"
+    | "code"
+    | "terminal"
+    | "briefcase";
   unlocked: boolean;
   progress: number;
   target: number;
@@ -29,11 +43,19 @@ export interface AchievementInput {
   completedLessonsCount: number;
   logicCompletedCount: number;
   logicTotalCount: number;
+  pythonCompletedCount?: number;
+  pythonTotalCount?: number;
+  jsCompletedCount?: number;
+  jsTotalCount?: number;
   completedTicketCodes: string[];
   streak: number;
   friendsCount: number;
   groupsCount: number;
   postsCount: number;
+  commentsCount?: number;
+  duelWinsCount?: number;
+  dailyBugWinsCount?: number;
+  certificatesCount?: number;
 }
 
 const SENIOR_TICKET_CODES = new Set(
@@ -46,6 +68,15 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
     SENIOR_TICKET_CODES.has(code)
   );
   const logicTarget = Math.max(1, input.logicTotalCount || 8);
+  const pythonTotal = input.pythonTotalCount ?? 0;
+  const pythonCompleted = input.pythonCompletedCount ?? 0;
+  const jsTotal = input.jsTotalCount ?? 0;
+  const jsCompleted = input.jsCompletedCount ?? 0;
+  const commentsCount = input.commentsCount ?? 0;
+  const duelWinsCount = input.duelWinsCount ?? 0;
+  const dailyBugWinsCount = input.dailyBugWinsCount ?? 0;
+  const certificatesCount = input.certificatesCount ?? 0;
+
   const socialProgress =
     Math.min(2, input.friendsCount) + Math.min(1, input.groupsCount);
 
@@ -91,6 +122,26 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
       accent: "ochre",
     },
     {
+      id: "duel-king",
+      title: "Rei da Arena X1",
+      description: "Vença 3 duelos 1v1 contra outros devs.",
+      icon: "swords",
+      unlocked: duelWinsCount >= 3,
+      progress: Math.min(3, duelWinsCount),
+      target: 3,
+      accent: "ember",
+    },
+    {
+      id: "bug-hunter",
+      title: "Caçador de Bugs",
+      description: "Acerte 3 edições do Desafio Diário (Bug do Dia).",
+      icon: "bug",
+      unlocked: dailyBugWinsCount >= 3,
+      progress: Math.min(3, dailyBugWinsCount),
+      target: 3,
+      accent: "ochre",
+    },
+    {
       id: "logic-master",
       title: "Mestre em Lógica",
       description: "Conclua todas as lições de Lógica de Programação.",
@@ -101,9 +152,39 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
       accent: "cobalt",
     },
     {
+      id: "python-master",
+      title: "Mestre de Python",
+      description: "Conclua 100% da trilha oficial de Python do Zero.",
+      icon: "terminal",
+      unlocked: pythonTotal > 0 && pythonCompleted >= pythonTotal,
+      progress: Math.min(Math.max(1, pythonTotal || 6), pythonCompleted),
+      target: Math.max(1, pythonTotal || 6),
+      accent: "sage",
+    },
+    {
+      id: "js-master",
+      title: "Mestre de JavaScript",
+      description: "Conclua 100% da trilha de Fundamentos de JavaScript.",
+      icon: "code",
+      unlocked: jsTotal > 0 && jsCompleted >= jsTotal,
+      progress: Math.min(Math.max(1, jsTotal || 6), jsCompleted),
+      target: Math.max(1, jsTotal || 6),
+      accent: "ochre",
+    },
+    {
+      id: "certified-dev",
+      title: "Formado & Certificado",
+      description: "Emita seu primeiro certificado verificável no DevLearn.",
+      icon: "award",
+      unlocked: certificatesCount >= 1,
+      progress: Math.min(1, certificatesCount),
+      target: 1,
+      accent: "violet",
+    },
+    {
       id: "senior-dev",
       title: "Deploy Sênior P1",
-      description: "Resolva um chamado Sênior (#TK-301 ou #TK-302) em produção.",
+      description: "Resolva um chamado Sênior em produção no Escritório.",
       icon: "shield",
       unlocked: hasSeniorTicket,
       progress: hasSeniorTicket ? 1 : 0,
@@ -111,9 +192,19 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
       accent: "violet",
     },
     {
+      id: "tech-lead",
+      title: "Tech Lead da Firma",
+      description: "Entregue 10 chamados e alcance o cargo máximo no Escritório.",
+      icon: "briefcase",
+      unlocked: ticketsCount >= 10,
+      progress: Math.min(10, ticketsCount),
+      target: 10,
+      accent: "violet",
+    },
+    {
       id: "social-dev",
       title: "Espírito de Equipe",
-      description: "Adicione 2 amigos e participe de pelo menos 1 grupo de estudo.",
+      description: "Adicione 2 amigos e participe de pelo menos 1 grupo privado.",
       icon: "users",
       unlocked: input.friendsCount >= 2 && input.groupsCount >= 1,
       progress: socialProgress,
@@ -121,14 +212,14 @@ export function computeUserAchievements(input: AchievementInput): AchievementIte
       accent: "sage",
     },
     {
-      id: "community-voice",
-      title: "Voz da Comunidade",
-      description: "Publique sua primeira postagem ou snippet na Comunidade.",
+      id: "community-mentor",
+      title: "Mentor da Comunidade",
+      description: "Faça 5 comentários ajudando ou debatendo com outros devs.",
       icon: "message",
-      unlocked: input.postsCount >= 1,
-      progress: Math.min(1, input.postsCount),
-      target: 1,
-      accent: "ember",
+      unlocked: commentsCount >= 5,
+      progress: Math.min(5, commentsCount),
+      target: 5,
+      accent: "cobalt",
     },
   ];
 }

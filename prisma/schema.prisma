@@ -25,6 +25,15 @@ enum DuelStatus {
   DECLINED
 }
 
+enum NotificationType {
+  FOLLOW
+  COMMENT
+  DUEL_INVITE
+  DUEL_RESULT
+  GROUP_INVITE
+  PROMOTION
+}
+
 model User {
   id            String         @id @default(uuid())
   email         String         @unique
@@ -60,9 +69,103 @@ model User {
   groupMembers        GroupMember[]
   sentFriendships     Friendship[]       @relation("UserFriendships")
   receivedFriendships Friendship[]       @relation("FriendOfUser")
-  ticketCompletions   TicketCompletion[]
-  sentDuels           Duel[]             @relation("DuelChallenger")
-  receivedDuels       Duel[]             @relation("DuelOpponent")
+  ticketCompletions       TicketCompletion[]
+  sentDuels               Duel[]                  @relation("DuelChallenger")
+  receivedDuels           Duel[]                  @relation("DuelOpponent")
+  notifications           Notification[]          @relation("UserNotifications")
+  actedNotifications      Notification[]          @relation("NotificationActor")
+  dailyQuestClaims        DailyQuestClaim[]
+  dailyChallengeAttempts  DailyChallengeAttempt[]
+  dailyChallengeSessions  DailyChallengeSession[]
+  practiceSessions        PracticeSession[]
+  certificates            Certificate[]
+}
+
+model DailyChallengeSession {
+  id          String   @id @default(uuid())
+  userId      String
+  dateKey     String
+  challengeId String
+  startedAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+}
+
+model PracticeSession {
+  id         String    @id @default(uuid())
+  userId     String
+  lessonId   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  actorId   String?
+  type      NotificationType
+  title     String
+  body      String
+  href      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user      User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+}
+
+model DailyQuestClaim {
+  id        String   @id @default(uuid())
+  userId    String
+  dateKey   String
+  questId   String
+  xpEarned  Int
+  claimedAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey, questId])
+  @@index([userId, dateKey])
+}
+
+model DailyChallengeAttempt {
+  id            String   @id @default(uuid())
+  userId        String
+  dateKey       String
+  challengeId   String
+  selectedIndex Int
+  correct       Boolean
+  timeMs        Int
+  xpEarned      Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+  @@index([dateKey, correct, timeMs])
+}
+
+model Certificate {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  userId     String
+  trackId    String
+  trackTitle String
+  issuedAt   DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackId])
 }
 
 model Duel {
@@ -72,12 +175,14 @@ model Duel {
   trackSlug         String     @default("all")
   questionIds       String
   status            DuelStatus @default(PENDING)
-  challengerScore   Int?
-  challengerTimeMs  Int?
-  challengerDoneAt  DateTime?
-  opponentScore     Int?
-  opponentTimeMs    Int?
-  opponentDoneAt    DateTime?
+  challengerScore     Int?
+  challengerTimeMs    Int?
+  challengerStartedAt DateTime?
+  challengerDoneAt    DateTime?
+  opponentScore       Int?
+  opponentTimeMs      Int?
+  opponentStartedAt   DateTime?
+  opponentDoneAt      DateTime?
   winnerId          String?
   xpStake           Int        @default(50)
   createdAt         DateTime   @default(now())
@@ -123,6 +228,7 @@ model Track {
 
   modules       Module[]
   activeUsers   User[]         @relation("UserActiveTrack")
+  certificates  Certificate[]
 }
 
 model Module {

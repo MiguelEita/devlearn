@@ -54,10 +54,31 @@ export async function POST(request: Request) {
 
     const lesson = await prisma.lesson.findUnique({
       where: { id: body.lessonId },
+      include: {
+        module: { select: { trackId: true } },
+      },
     });
 
     if (!lesson) {
       return NextResponse.json({ error: "Lição não encontrada." }, { status: 404 });
+    }
+
+    // Respeita a trava server-side de 1 trilha ativa por vez
+    if (user.activeTrackId && user.activeTrackId !== lesson.module.trackId) {
+      return NextResponse.json(
+        {
+          error:
+            "Você já está em outra trilha ativa. Saia da trilha atual antes de responder lições de outra trilha.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!user.activeTrackId) {
+      await prisma.user.updateMany({
+        where: { id: user.id, activeTrackId: null },
+        data: { activeTrackId: lesson.module.trackId },
+      });
     }
 
     const content = parseLessonContent(lesson.content);

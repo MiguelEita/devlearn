@@ -22,6 +22,11 @@ import type { AchievementItem, ActivityCalendarData } from "@/lib/achievements";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AchievementsPanel } from "@/components/AchievementsPanel";
 import { SocialLinksBar } from "@/components/SocialLinksBar";
+import { CareerBadge } from "@/components/CareerBadge";
+import {
+  CertificatesSection,
+  type CertificateTrackRow,
+} from "@/components/CertificatesSection";
 import {
   UserActivityFeed,
   type ProfileActivityComment,
@@ -54,6 +59,7 @@ interface PublicProfileClientProps {
   initialIsFriend: boolean;
   achievements: AchievementItem[];
   activityCalendar: ActivityCalendarData;
+  certificateTracks: CertificateTrackRow[];
   posts: ProfileActivityPost[];
   comments: ProfileActivityComment[];
 }
@@ -64,6 +70,7 @@ export function PublicProfileClient({
   initialIsFriend,
   achievements,
   activityCalendar,
+  certificateTracks,
   posts,
   comments,
 }: PublicProfileClientProps) {
@@ -197,6 +204,7 @@ export function PublicProfileClient({
                   <span className="rounded border border-line-active bg-elevated px-2 py-0.5 font-mono text-xs text-ink-muted">
                     Nível {level}
                   </span>
+                  <CareerBadge completedTickets={profile.completedTickets} />
                 </div>
                 <p className="font-mono text-xs text-ink-muted">
                   @{profile.username} • {profile.title}
@@ -303,10 +311,13 @@ export function PublicProfileClient({
       </div>
 
       {tab === "achievements" ? (
-        <AchievementsPanel
-          achievements={achievements}
-          calendar={activityCalendar}
-        />
+        <div className="space-y-6">
+          <CertificatesSection tracks={certificateTracks} canIssue={isOwnProfile} />
+          <AchievementsPanel
+            achievements={achievements}
+            calendar={activityCalendar}
+          />
+        </div>
       ) : (
         <UserActivityFeed
           posts={posts}

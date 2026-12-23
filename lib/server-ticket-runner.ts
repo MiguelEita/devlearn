@@ -5,7 +5,7 @@ import { transpilePythonSubsetToJs } from "@/lib/python-subset";
 const MAX_CODE_LENGTH = 8000;
 const EXECUTION_TIMEOUT_MS = 250;
 
-// Bloqueia padrões perigosos antes mesmo de entrar na VM isolada
+// Bloqueia padrões perigosos antes e depois da transpilação, antes de entrar na VM isolada
 const FORBIDDEN_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bprocess\b/, label: "process" },
   { pattern: /\brequire\b/, label: "require" },
@@ -19,10 +19,16 @@ const FORBIDDEN_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bprototype\b/, label: "prototype" },
   { pattern: /\bReflect\b/, label: "Reflect" },
   { pattern: /\bProxy\b/, label: "Proxy" },
+  { pattern: /\bPromise\b/, label: "Promise" },
+  { pattern: /\bWebAssembly\b/, label: "WebAssembly" },
+  { pattern: /\bArrayBuffer\b/, label: "ArrayBuffer" },
+  { pattern: /\bSharedArrayBuffer\b/, label: "SharedArrayBuffer" },
+  { pattern: /\bAtomics\b/, label: "Atomics" },
   { pattern: /\bfetch\b/, label: "fetch" },
   { pattern: /\bsetTimeout\b/, label: "setTimeout" },
   { pattern: /\bsetInterval\b/, label: "setInterval" },
   { pattern: /\bBuffer\b/, label: "Buffer" },
+  { pattern: /\\u[0-9a-fA-F{]/, label: "unicode-escape" },
 ];
 
 function validateUserCodeSafety(code: string): string | null {
@@ -40,6 +46,7 @@ function validateUserCodeSafety(code: string): string | null {
 function createSandboxedContext(): vm.Context {
   const sandbox = Object.create(null) as Record<string, unknown>;
   return vm.createContext(sandbox, {
+    microtaskMode: "afterEvaluate",
     codeGeneration: {
       strings: false,
       wasm: false,
@@ -62,38 +69,39 @@ function runInSandbox(
   const ctx = createSandboxedContext();
   const serializedArgs = JSON.stringify(args);
 
-  const scriptSource = `
-    "use strict";
-    const __safeStringify = JSON.stringify;
-    const __safeParse = JSON.parse;
-    const __safeErrorMsg = function(e) {
-      try {
-        if (e && typeof e === "object" && typeof e.message === "string") {
-          return e.message.slice(0, 240);
-        }
-        if (typeof e === "string") return e.slice(0, 240);
-      } catch (_) {}
-      return "Erro durante a execução do código.";
-    };
-
-    (function() {
-      try {
-        ${jsCode}
-        if (typeof ${functionName} !== "function") {
-          return __safeStringify({ ok: false, error: "Função ${functionName} não encontrada." });
-        }
-        const __args = __safeParse(${JSON.stringify(serializedArgs)});
-        const __out = ${functionName}(...__args);
-        return __safeStringify({ ok: true, value: __out, mutatedArgs: __args });
-      } catch (err) {
-        return __safeStringify({ ok: false, error: __safeErrorMsg(err) });
-      }
-    })();
-  `;
-
   try {
-    const script = new vm.Script(scriptSource, { filename: "ticket-submission.js" });
-    const raw = script.runInContext(ctx, { timeout: EXECUTION_TIMEOUT_MS });
+    // 1) Executa o código do usuário em Script separado (impede breakout de IIFE/try-catch)
+    const userScript = new vm.Script(`"use strict";\n${jsCode}`, {
+      filename: "ticket-user.js",
+    });
+    userScript.runInContext(ctx, { timeout: EXECUTION_TIMEOUT_MS });
+
+    // 2) Executa o harness em Script separado chamando a função isolada
+    const harnessScript = new vm.Script(
+      `
+      "use strict";
+      (function() {
+        const __safeStringify = JSON.stringify;
+        const __safeParse = JSON.parse;
+        try {
+          if (typeof ${functionName} !== "function") {
+            return __safeStringify({ ok: false, error: "Função ${functionName} não encontrada." });
+          }
+          const __args = __safeParse(${JSON.stringify(serializedArgs)});
+          const __out = ${functionName}(...__args);
+          return __safeStringify({ ok: true, value: __out, mutatedArgs: __args });
+        } catch (err) {
+          const msg = err && typeof err === "object" && typeof err.message === "string"
+            ? err.message.slice(0, 240)
+            : "Erro durante a execução do código.";
+          return __safeStringify({ ok: false, error: msg });
+        }
+      })();
+      `,
+      { filename: "ticket-harness.js" }
+    );
+
+    const raw = harnessScript.runInContext(ctx, { timeout: EXECUTION_TIMEOUT_MS });
     if (typeof raw !== "string") {
       return {
         ok: false,
@@ -128,43 +136,45 @@ export function runTicketTestsOnServer(
     return { allPassed: false, compileError: safetyError, results: [] };
   }
 
-  const jsCode =
-    ticket.language === "python" ? transpilePythonSubsetToJs(rawCode) : rawCode;
+  let jsCode: string;
+  try {
+    jsCode =
+      ticket.language === "python" ? transpilePythonSubsetToJs(rawCode) : rawCode;
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message.slice(0, 200) : "Erro de sintaxe Python.";
+    return { allPassed: false, compileError: msg, results: [] };
+  }
 
-  // Checar compilação e existência da função antes dos casos
+  // Revalida o JS final após transpilação Python (impede bypass via transpilador)
+  if (ticket.language === "python") {
+    const postSafetyError = validateUserCodeSafety(jsCode);
+    if (postSafetyError) {
+      return { allPassed: false, compileError: postSafetyError, results: [] };
+    }
+  }
+
+  // Checar compilação e existência da função antes dos casos em scripts separados
   try {
     const checkCtx = createSandboxedContext();
-    const checkScript = new vm.Script(
-      `
-      "use strict";
-      const __safeStringify = JSON.stringify;
-      (function() {
-        try {
-          ${jsCode}
-          if (typeof ${ticket.functionName} !== "function") {
-            return __safeStringify({ ok: false, error: "Função ${ticket.functionName} não encontrada." });
-          }
-          return __safeStringify({ ok: true });
-        } catch (err) {
-          const msg = err && typeof err === "object" && typeof err.message === "string"
-            ? err.message.slice(0, 240)
-            : "Erro ao carregar a função.";
-          return __safeStringify({ ok: false, error: msg });
-        }
-      })();
-      `,
-      { filename: "ticket-check.js" }
+    const userCheckScript = new vm.Script(`"use strict";\n${jsCode}`, {
+      filename: "ticket-check-user.js",
+    });
+    userCheckScript.runInContext(checkCtx, { timeout: EXECUTION_TIMEOUT_MS });
+
+    const verifyFnScript = new vm.Script(
+      `"use strict"; typeof ${ticket.functionName} === "function" ? "OK" : "MISSING";`,
+      { filename: "ticket-check-fn.js" }
     );
-    const rawCheck = checkScript.runInContext(checkCtx, { timeout: EXECUTION_TIMEOUT_MS });
-    if (typeof rawCheck === "string") {
-      const parsed = JSON.parse(rawCheck) as { ok?: boolean; error?: string };
-      if (!parsed.ok) {
-        return {
-          allPassed: false,
-          compileError: parsed.error || "Erro ao validar a função.",
-          results: [],
-        };
-      }
+    const fnStatus = verifyFnScript.runInContext(checkCtx, {
+      timeout: EXECUTION_TIMEOUT_MS,
+    });
+    if (fnStatus !== "OK") {
+      return {
+        allPassed: false,
+        compileError: `Função ${ticket.functionName} não encontrada.`,
+        results: [],
+      };
     }
   } catch (err) {
     const msg =

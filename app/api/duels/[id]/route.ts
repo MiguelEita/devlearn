@@ -4,6 +4,12 @@ import { DuelStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { parseLessonContent, toPublicLessonContent } from "@/lib/lesson-content";
+import { createNotification } from "@/lib/notifications";
+import { getBrazilDateKey } from "@/lib/streak";
+
+const MAX_REWARDED_DUELS_PER_DAY = 5;
+const MIN_DUEL_TIME_MS = 2_000;
+const MAX_DUEL_TIME_MS = 3_600_000;
 
 function parseQuestionIds(raw: string): string[] {
   try {
@@ -41,6 +47,34 @@ export async function GET(
       return NextResponse.json({ error: "Você não participa deste duelo." }, { status: 403 });
     }
 
+    const isChallenger = duel.challengerId === user.id;
+    const alreadyPlayed = isChallenger
+      ? Boolean(duel.challengerDoneAt)
+      : Boolean(duel.opponentDoneAt);
+
+    // Registra o início oficial do cronômetro no servidor na 1ª abertura (impede falsificação de timeMs)
+    if (
+      !alreadyPlayed &&
+      duel.status !== DuelStatus.COMPLETED &&
+      duel.status !== DuelStatus.DECLINED
+    ) {
+      const now = new Date();
+      if (isChallenger && !duel.challengerStartedAt) {
+        await prisma.duel.updateMany({
+          where: { id: duel.id, challengerStartedAt: null },
+          data: { challengerStartedAt: now },
+        });
+      } else if (!isChallenger && !duel.opponentStartedAt) {
+        await prisma.duel.updateMany({
+          where: { id: duel.id, opponentStartedAt: null },
+          data: {
+            opponentStartedAt: now,
+            ...(duel.status === DuelStatus.PENDING ? { status: DuelStatus.ACTIVE } : {}),
+          },
+        });
+      }
+    }
+
     const qIds = parseQuestionIds(duel.questionIds);
     const lessons = await prisma.lesson.findMany({
       where: { id: { in: qIds } },
@@ -55,20 +89,16 @@ export async function GET(
     const questions = qIds
       .map((lid) => lessonMap.get(lid))
       .filter((l): l is NonNullable<typeof l> => Boolean(l))
-      .map((l) => {
+      .map((l, idx) => {
         const publicContent = toPublicLessonContent(parseLessonContent(l.content));
         return {
-          lessonId: l.id,
+          // Oculta o lessonId real do banco para evitar que o jogador abra /lesson/<id> para colar
+          lessonId: `q-${idx + 1}`,
           lessonTitle: l.title,
           trackTitle: l.module.track.title,
           challenge: publicContent.challenge,
         };
       });
-
-    const isChallenger = duel.challengerId === user.id;
-    const alreadyPlayed = isChallenger
-      ? Boolean(duel.challengerDoneAt)
-      : Boolean(duel.opponentDoneAt);
 
     return NextResponse.json({
       duel: {
@@ -102,7 +132,6 @@ export async function POST(
     const body = (await request.json().catch(() => null)) as {
       action?: unknown;
       answers?: unknown;
-      timeMs?: unknown;
     } | null;
 
     const duel = await prisma.duel.findUnique({ where: { id } });
@@ -117,16 +146,28 @@ export async function POST(
     }
 
     if (body?.action === "DECLINE") {
-      if (!isOpponent || duel.status !== DuelStatus.PENDING) {
+      if (!isOpponent) {
         return NextResponse.json(
           { error: "Apenas o desafiado pode recusar um X1 pendente." },
           { status: 400 }
         );
       }
-      await prisma.duel.update({
-        where: { id: duel.id },
+      // Recusa atômica: só recusa se ainda estiver PENDING e o desafiado não jogou
+      const declined = await prisma.duel.updateMany({
+        where: {
+          id: duel.id,
+          opponentId: user.id,
+          status: DuelStatus.PENDING,
+          opponentDoneAt: null,
+        },
         data: { status: DuelStatus.DECLINED },
       });
+      if (declined.count !== 1) {
+        return NextResponse.json(
+          { error: "Este duelo já foi iniciado ou encerrado e não pode mais ser recusado." },
+          { status: 409 }
+        );
+      }
       revalidatePath("/duels");
       return NextResponse.json({ declined: true });
     }
@@ -135,13 +176,6 @@ export async function POST(
       return NextResponse.json(
         { error: "Este duelo X1 já foi encerrado." },
         { status: 400 }
-      );
-    }
-
-    if ((isChallenger && duel.challengerDoneAt) || (isOpponent && duel.opponentDoneAt)) {
-      return NextResponse.json(
-        { error: "Você já enviou sua rodada neste duelo X1." },
-        { status: 409 }
       );
     }
 
@@ -157,11 +191,20 @@ export async function POST(
       );
     }
 
-    const rawTimeMs =
-      typeof body?.timeMs === "number" && Number.isFinite(body.timeMs)
-        ? Math.round(body.timeMs)
-        : 60_000;
-    const timeMs = Math.max(1_000, Math.min(3_600_000, rawTimeMs));
+    const startedAt = isChallenger ? duel.challengerStartedAt : duel.opponentStartedAt;
+    if (!startedAt) {
+      return NextResponse.json(
+        { error: "Abra o duelo X1 antes de enviar as respostas." },
+        { status: 400 }
+      );
+    }
+
+    const now = new Date();
+    // Tempo calculado 100% no servidor (ignora qualquer valor enviado pelo cliente)
+    const timeMs = Math.max(
+      MIN_DUEL_TIME_MS,
+      Math.min(MAX_DUEL_TIME_MS, now.getTime() - startedAt.getTime())
+    );
 
     const lessons = await prisma.lesson.findMany({
       where: { id: { in: qIds } },
@@ -172,108 +215,206 @@ export async function POST(
     let score = 0;
     const breakdown = qIds.map((lid, idx) => {
       const l = lessonMap.get(lid);
-      if (!l) return { lessonId: lid, correct: false, explanation: "" };
+      if (!l) return { lessonId: `q-${idx + 1}`, title: "", correct: false, explanation: "" };
       const parsed = parseLessonContent(l.content);
       const correct = answers[idx] === parsed.challenge.correctIndex;
       if (correct) score += 1;
       return {
-        lessonId: lid,
+        lessonId: `q-${idx + 1}`,
         title: l.title,
         correct,
         explanation: parsed.challenge.explanation,
       };
     });
 
-    const now = new Date();
+    const todayKey = getBrazilDateKey(now);
+    const since36h = new Date(now.getTime() - 36 * 60 * 60 * 1000);
 
     const outcome = await prisma.$transaction(async (tx) => {
+      // 1) Lock ATÔMICO da jogada deste participante (impede replay / cliques simultâneos)
+      const recorded = isChallenger
+        ? await tx.duel.updateMany({
+            where: {
+              id: duel.id,
+              status: { in: [DuelStatus.PENDING, DuelStatus.ACTIVE] },
+              challengerDoneAt: null,
+            },
+            data: {
+              challengerScore: score,
+              challengerTimeMs: timeMs,
+              challengerDoneAt: now,
+            },
+          })
+        : await tx.duel.updateMany({
+            where: {
+              id: duel.id,
+              status: { in: [DuelStatus.PENDING, DuelStatus.ACTIVE] },
+              opponentDoneAt: null,
+            },
+            data: {
+              opponentScore: score,
+              opponentTimeMs: timeMs,
+              opponentDoneAt: now,
+              status: DuelStatus.ACTIVE,
+            },
+          });
+
+      if (recorded.count !== 1) {
+        return { duplicate: true as const };
+      }
+
       const fresh = await tx.duel.findUnique({ where: { id: duel.id } });
-      if (!fresh) throw new Error("Duelo não encontrado.");
+      if (!fresh) {
+        return { duplicate: true as const };
+      }
 
-      const updatedData: Record<string, unknown> = isChallenger
-        ? {
-            challengerScore: score,
-            challengerTimeMs: timeMs,
-            challengerDoneAt: now,
-          }
-        : {
-            opponentScore: score,
-            opponentTimeMs: timeMs,
-            opponentDoneAt: now,
-          };
+      // 2) Se ambos concluíram, faz lock ATÔMICO de encerramento (impede multiplicação de XP!)
+      if (
+        fresh.challengerDoneAt &&
+        fresh.opponentDoneAt &&
+        fresh.challengerScore !== null &&
+        fresh.opponentScore !== null
+      ) {
+        const cScore = fresh.challengerScore;
+        const oScore = fresh.opponentScore;
+        const cTimeVal = fresh.challengerTimeMs ?? MAX_DUEL_TIME_MS;
+        const oTimeVal = fresh.opponentTimeMs ?? MAX_DUEL_TIME_MS;
 
-      const cScore = isChallenger ? score : fresh.challengerScore;
-      const cTime = isChallenger ? timeMs : fresh.challengerTimeMs;
-      const cDone = isChallenger ? now : fresh.challengerDoneAt;
-
-      const oScore = isOpponent ? score : fresh.opponentScore;
-      const oTime = isOpponent ? timeMs : fresh.opponentTimeMs;
-      const oDone = isOpponent ? now : fresh.opponentDoneAt;
-
-      let nextStatus: DuelStatus =
-        fresh.status === DuelStatus.PENDING && isOpponent
-          ? DuelStatus.ACTIVE
-          : fresh.status;
-      let winnerId: string | null = null;
-      let xpAwardedToCurrentUser = 0;
-
-      if (cDone && oDone && cScore !== null && oScore !== null) {
-        nextStatus = DuelStatus.COMPLETED;
-        const cTimeVal = cTime ?? 999_999;
-        const oTimeVal = oTime ?? 999_999;
-
+        let winnerId: string | null = null;
         if (cScore > oScore || (cScore === oScore && cTimeVal < oTimeVal)) {
           winnerId = fresh.challengerId;
         } else if (oScore > cScore || (oScore === cScore && oTimeVal < cTimeVal)) {
           winnerId = fresh.opponentId;
-        } else {
-          winnerId = null; // empate exato
         }
 
-        updatedData.status = nextStatus;
-        updatedData.winnerId = winnerId;
-        updatedData.completedAt = now;
+        const finalized = await tx.duel.updateMany({
+          where: {
+            id: duel.id,
+            status: { not: DuelStatus.COMPLETED },
+            challengerDoneAt: { not: null },
+            opponentDoneAt: { not: null },
+          },
+          data: {
+            status: DuelStatus.COMPLETED,
+            winnerId,
+            completedAt: now,
+          },
+        });
 
-        // Entrega XP para os dois participantes
-        if (winnerId) {
-          const loserId =
-            winnerId === fresh.challengerId ? fresh.opponentId : fresh.challengerId;
-          await tx.user.update({
-            where: { id: winnerId },
-            data: {
-              xp: { increment: fresh.xpStake },
-              weeklyXp: { increment: fresh.xpStake },
-            },
-          });
-          await tx.user.update({
-            where: { id: loserId },
-            data: {
-              xp: { increment: 15 },
-              weeklyXp: { increment: 15 },
-            },
-          });
-          xpAwardedToCurrentUser = winnerId === user.id ? fresh.xpStake : 15;
-        } else {
-          await tx.user.updateMany({
-            where: { id: { in: [fresh.challengerId, fresh.opponentId] } },
-            data: {
-              xp: { increment: 25 },
-              weeklyXp: { increment: 25 },
-            },
-          });
-          xpAwardedToCurrentUser = 25;
+        let xpAwardedToCurrentUser = 0;
+
+        if (finalized.count === 1) {
+          // Helper de teto diário de XP em X1 (anti-farm com conta fake)
+          const countCompletedToday = async (uid: string) => {
+            const recent = await tx.duel.findMany({
+              where: {
+                status: DuelStatus.COMPLETED,
+                completedAt: { gte: since36h },
+                OR: [{ challengerId: uid }, { opponentId: uid }],
+              },
+              select: { completedAt: true },
+            });
+            return recent.filter(
+              (r) => r.completedAt && getBrazilDateKey(r.completedAt) === todayKey
+            ).length;
+          };
+
+          const [cDailyCount, oDailyCount] = await Promise.all([
+            countCompletedToday(fresh.challengerId),
+            countCompletedToday(fresh.opponentId),
+          ]);
+
+          const awardXpIfEligible = async (
+            uid: string,
+            playerScore: number,
+            amount: number,
+            dailyCount: number
+          ) => {
+            // Exige pelo menos 1 acerto e respeita o limite diário de duelos premiados
+            if (playerScore < 1 || dailyCount > MAX_REWARDED_DUELS_PER_DAY) {
+              return 0;
+            }
+            await tx.user.update({
+              where: { id: uid },
+              data: {
+                xp: { increment: amount },
+                weeklyXp: { increment: amount },
+              },
+            });
+            return amount;
+          };
+
+          let cAward = 0;
+          let oAward = 0;
+          if (winnerId === fresh.challengerId) {
+            cAward = await awardXpIfEligible(
+              fresh.challengerId,
+              cScore,
+              fresh.xpStake,
+              cDailyCount
+            );
+            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 15, oDailyCount);
+          } else if (winnerId === fresh.opponentId) {
+            oAward = await awardXpIfEligible(
+              fresh.opponentId,
+              oScore,
+              fresh.xpStake,
+              oDailyCount
+            );
+            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 15, cDailyCount);
+          } else {
+            cAward = await awardXpIfEligible(fresh.challengerId, cScore, 25, cDailyCount);
+            oAward = await awardXpIfEligible(fresh.opponentId, oScore, 25, oDailyCount);
+          }
+
+          xpAwardedToCurrentUser = isChallenger ? cAward : oAward;
         }
-      } else {
-        updatedData.status = nextStatus;
+
+        const saved = (await tx.duel.findUnique({ where: { id: duel.id } })) ?? fresh;
+        return {
+          duplicate: false as const,
+          saved,
+          justCompleted: finalized.count === 1,
+          xpAwardedToCurrentUser,
+        };
       }
 
-      const saved = await tx.duel.update({
-        where: { id: duel.id },
-        data: updatedData,
-      });
-
-      return { saved, xpAwardedToCurrentUser };
+      return {
+        duplicate: false as const,
+        saved: fresh,
+        justCompleted: false,
+        xpAwardedToCurrentUser: 0,
+      };
     });
+
+    if (outcome.duplicate) {
+      return NextResponse.json(
+        { error: "Você já enviou sua rodada neste duelo X1." },
+        { status: 409 }
+      );
+    }
+
+    if (outcome.justCompleted && outcome.saved.status === DuelStatus.COMPLETED) {
+      const otherUserId = isChallenger ? duel.opponentId : duel.challengerId;
+      const otherWon = outcome.saved.winnerId === otherUserId;
+      const isDraw = outcome.saved.winnerId === null;
+      await createNotification({
+        userId: otherUserId,
+        actorId: user.id,
+        type: "DUEL_RESULT",
+        title: otherWon
+          ? `Vitória no X1 contra @${user.username}!`
+          : isDraw
+            ? `Empate no X1 com @${user.username}!`
+            : `Resultado do X1 contra @${user.username}`,
+        body: otherWon
+          ? `Você venceu a disputa na Arena X1!`
+          : isDraw
+            ? `Empate técnico na Arena X1!`
+            : `@${user.username} venceu essa rodada — bora uma revanche?`,
+        href: "/duels",
+      });
+    }
 
     revalidatePath("/duels");
     revalidatePath("/leaderboard");

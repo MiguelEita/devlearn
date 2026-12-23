@@ -63,9 +63,20 @@ export function PracticeLifeModal({
   } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [earnedLivesSnapshot, setEarnedLivesSnapshot] = useState<number | null>(null);
 
   const isLowLives = lives === 0;
   const canPractice = lives < maxLives;
+
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    if (earnedLivesSnapshot !== null) {
+      const next = earnedLivesSnapshot;
+      setEarnedLivesSnapshot(null);
+      onLifeEarned?.(next);
+      router.refresh();
+    }
+  }, [earnedLivesSnapshot, onLifeEarned, router]);
 
   // Fecha o modal caso a rota seja ocultada pelo <Activity> do Next.js 16
   useLayoutEffect(() => {
@@ -79,7 +90,7 @@ export function PracticeLifeModal({
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setOpen(false);
+        handleClose();
       }
     }
     const previousOverflow = document.body.style.overflow;
@@ -89,7 +100,7 @@ export function PracticeLifeModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, handleClose]);
 
   const loadQuestion = useCallback(async () => {
     setLoadingQuestion(true);
@@ -164,8 +175,7 @@ export function PracticeLifeModal({
       });
 
       if (data.correct) {
-        onLifeEarned?.(nextLives);
-        router.refresh();
+        setEarnedLivesSnapshot(nextLives);
       }
     } catch {
       setSubmitError("Falha de conexão ao validar revisão.");
@@ -226,7 +236,7 @@ export function PracticeLifeModal({
             aria-labelledby="practice-life-title"
             onClick={(e) => {
               e.stopPropagation();
-              if (e.target === e.currentTarget) setOpen(false);
+              if (e.target === e.currentTarget) handleClose();
             }}
           >
             <div className="relative my-auto flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line-active bg-surface shadow-2xl">
@@ -247,7 +257,7 @@ export function PracticeLifeModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={handleClose}
                   aria-label="Fechar revisão"
                   className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
                 >
@@ -399,8 +409,9 @@ export function PracticeLifeModal({
                       {result.lives < result.maxLives && (
                         <button
                           type="button"
+                          disabled={loadingQuestion || submitting}
                           onClick={loadQuestion}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover disabled:opacity-50"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                           <span>Revisar mais (+1 vida)</span>
@@ -408,26 +419,36 @@ export function PracticeLifeModal({
                       )}
                       <button
                         type="button"
-                        onClick={() => setOpen(false)}
+                        onClick={handleClose}
                         className="rounded-lg bg-sage px-4 py-2 text-xs font-semibold text-[#100F0E] hover:brightness-110"
                       >
                         Voltar ao jogo
                       </button>
                     </>
+                  ) : result && !result.correct ? (
+                    <button
+                      type="button"
+                      disabled={loadingQuestion || submitting}
+                      onClick={loadQuestion}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Tentar outra pergunta</span>
+                    </button>
                   ) : (
                     <>
                       <button
                         type="button"
                         onClick={loadQuestion}
-                        disabled={submitting}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-muted hover:bg-elevated hover:text-ink"
+                        disabled={loadingQuestion || submitting}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-muted hover:bg-elevated hover:text-ink disabled:opacity-50"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>Trocar pergunta</span>
                       </button>
                       <button
                         type="button"
-                        disabled={selectedIndex === null || submitting}
+                        disabled={selectedIndex === null || submitting || loadingQuestion}
                         onClick={handleSubmit}
                         className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:opacity-45"
                       >

@@ -113,7 +113,7 @@ async function GroupCommunityContent({
         name: group.name,
         description: group.description,
         membersCount: group.members.length,
-        members: group.members.map((m) => m.user),
+        members: canRead ? group.members.map((m) => m.user) : [],
       }}
       posts={rawPosts.map((p) => ({
         id: p.id,

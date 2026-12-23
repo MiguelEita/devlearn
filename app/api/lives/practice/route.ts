@@ -4,10 +4,8 @@ import { Difficulty } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getNextLifeAt } from "@/lib/current-user";
 import { parseLessonContent, toPublicLessonContent } from "@/lib/lesson-content";
-import {
-  signPracticeChallengeToken,
-  verifyPracticeChallengeToken,
-} from "@/lib/auth";
+
+const PRACTICE_TTL_MS = 15 * 60 * 1000;
 
 export async function GET() {
   await connection();
@@ -51,7 +49,10 @@ export async function GET() {
     // 2. Fallback para quem ainda não concluiu nenhuma lição: lições EASY oficiais
     if (candidates.length === 0) {
       candidates = await prisma.lesson.findMany({
-        where: { difficulty: Difficulty.EASY },
+        where: {
+          difficulty: Difficulty.EASY,
+          module: { track: { isAiGenerated: false } },
+        },
         take: 12,
         include: {
           module: {
@@ -71,13 +72,22 @@ export async function GET() {
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
     const parsed = parseLessonContent(picked.content);
     const publicContent = toPublicLessonContent(parsed);
-    const challengeToken = signPracticeChallengeToken(user.id, picked.id);
+
+    // Emite uma sessão de revisão de USO ÚNICO no banco (elimina replay attack e brute-force)
+    const session = await prisma.practiceSession.create({
+      data: {
+        userId: user.id,
+        lessonId: picked.id,
+        expiresAt: new Date(Date.now() + PRACTICE_TTL_MS),
+      },
+      select: { id: true },
+    });
 
     return NextResponse.json({
       full: false,
       isReviewFromCompleted: completedProgress.length > 0,
       lessonId: picked.id,
-      challengeToken,
+      challengeToken: session.id,
       lessonTitle: picked.title,
       trackTitle: picked.module.track.title,
       challenge: publicContent.challenge,
@@ -119,15 +129,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    if (!verifyPracticeChallengeToken(body.challengeToken, user.id, body.lessonId)) {
+    const sessionId = body.challengeToken.trim();
+    const lessonId = body.lessonId.trim();
+    const now = new Date();
+
+    // Consumo ATÔMICO de uso único — tanto acerto quanto erro consomem esta sessão
+    const consumed = await prisma.practiceSession.updateMany({
+      where: {
+        id: sessionId,
+        userId: user.id,
+        lessonId,
+        consumedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: {
+        consumedAt: now,
+      },
+    });
+
+    if (consumed.count !== 1) {
       return NextResponse.json(
-        { error: "Desafio de revisão expirado ou inválido. Carregue uma nova questão." },
-        { status: 400 }
+        {
+          error:
+            "Esta questão de revisão já foi usada ou expirou. Clique em 'Trocar pergunta' para carregar outra!",
+        },
+        { status: 409 }
       );
     }
 
     const lesson = await prisma.lesson.findUnique({
-      where: { id: body.lessonId },
+      where: { id: lessonId },
     });
 
     if (!lesson) {
@@ -148,7 +179,7 @@ export async function POST(request: Request) {
         correct: false,
         lifeEarned: false,
         explanation:
-          "Ainda não foi dessa vez — mas fique tranquilo, o modo revisão não desconta vidas! Tente outra questão.",
+          "Ainda não foi dessa vez — mas fique tranquilo, o modo revisão não desconta vidas! Clique em 'Trocar pergunta' para tentar outra.",
         nextLifeAt: getNextLifeAt(user),
         user: {
           lives: user.lives,
@@ -157,34 +188,29 @@ export async function POST(request: Request) {
       });
     }
 
-    // Se já estava cheio, não escreve no banco
-    if (user.lives >= user.maxLives) {
-      return NextResponse.json({
-        correct: true,
-        lifeEarned: false,
-        explanation: challenge.explanation,
-        nextLifeAt: null,
-        user: {
-          lives: user.lives,
-          maxLives: user.maxLives,
+    const txResult = await prisma.$transaction(async (tx) => {
+      const fresh = await tx.user.findUnique({ where: { id: user.id } });
+      if (!fresh) return { lifeEarned: false, updatedUser: user };
+
+      if (fresh.lives >= fresh.maxLives) {
+        return { lifeEarned: false, updatedUser: fresh };
+      }
+
+      const nextLives = Math.min(fresh.maxLives, fresh.lives + 1);
+      const updated = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          lives: fresh.lives,
+        },
+        data: {
+          lives: nextLives,
+          ...(nextLives >= fresh.maxLives ? { lastLifeRest: now } : {}),
         },
       });
-    }
 
-    // Preserva o tempo parcial de regeneração quando ainda não atingiu maxLives
-    const willBeFull = user.lives + 1 >= user.maxLives;
-    const updated = await prisma.user.updateMany({
-      where: {
-        id: user.id,
-        lives: { lt: user.maxLives },
-      },
-      data: {
-        lives: { increment: 1 },
-        ...(willBeFull ? { lastLifeRest: new Date() } : {}),
-      },
+      const after = (await tx.user.findUnique({ where: { id: user.id } })) ?? fresh;
+      return { lifeEarned: updated.count === 1, updatedUser: after };
     });
-
-    const updatedUser = (await prisma.user.findUnique({ where: { id: user.id } })) ?? user;
 
     revalidatePath("/");
     revalidatePath("/office");
@@ -193,12 +219,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       correct: true,
-      lifeEarned: updated.count > 0,
+      lifeEarned: txResult.lifeEarned,
       explanation: challenge.explanation,
-      nextLifeAt: getNextLifeAt(updatedUser),
+      nextLifeAt: getNextLifeAt(txResult.updatedUser),
       user: {
-        lives: updatedUser.lives,
-        maxLives: updatedUser.maxLives,
+        lives: txResult.updatedUser.lives,
+        maxLives: txResult.updatedUser.maxLives,
       },
     });
   } catch (error) {

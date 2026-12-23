@@ -25,9 +25,9 @@ export async function POST(request: Request) {
       const demoUser = await prisma.user.findUnique({
         where: { email: DEFAULT_USER_EMAIL },
       });
-      if (!demoUser) {
+      if (!demoUser || demoUser.isBanned) {
         return NextResponse.json(
-          { error: "Conta demo não encontrada. Execute npm run db:seed primeiro." },
+          { error: "Conta demo indisponível." },
           { status: 404 }
         );
       }
@@ -72,17 +72,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "E-mail/usuário ou senha incorretos." }, { status: 401 });
     }
 
-    if (user.isBanned) {
-      return NextResponse.json(
-        {
-          error: user.banReason
-            ? `Conta suspensa pela moderação: ${user.banReason}`
-            : "Sua conta foi suspensa pela moderação da DevLearn.",
-        },
-        { status: 403 }
-      );
-    }
-
     if (!user.passwordHash) {
       return NextResponse.json(
         {
@@ -96,6 +85,17 @@ export async function POST(request: Request) {
 
     if (!verifyPassword(password, user.passwordHash)) {
       return NextResponse.json({ error: "E-mail/usuário ou senha incorretos." }, { status: 401 });
+    }
+
+    if (user.isBanned) {
+      return NextResponse.json(
+        {
+          error: user.banReason
+            ? `Conta suspensa pela moderação: ${user.banReason}`
+            : "Sua conta foi suspensa pela moderação da DevLearn.",
+        },
+        { status: 403 }
+      );
     }
 
     revalidatePath("/");
