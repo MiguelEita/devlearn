@@ -1,5 +1,7 @@
 export const DISCORD_INVITE_URL = "https://discord.gg/YJzbPmU2c";
 export const CREATOR_NAME = "Miguel Vieira";
+export const CREATOR_INSTAGRAM_URL =
+  "https://www.instagram.com/miguel.eita?dmpr=MWprZDhubThnanVmZg==";
 
 // E-mails com permissão automática de administrador (além de role === "ADMIN" no banco)
 const DEFAULT_ADMIN_EMAILS = ["miguellourenco022@gmail.com"];
