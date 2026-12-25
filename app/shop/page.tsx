@@ -43,6 +43,7 @@ async function ShopContent() {
         lives: user.lives,
         maxLives: user.maxLives,
         equippedFrame: user.equippedFrame,
+        equippedTitle: user.title,
         equippedDeskItems: parseEquippedDeskItems(user.equippedDeskItems),
       }}
       ownedItemIds={purchases.map((p) => p.itemId)}

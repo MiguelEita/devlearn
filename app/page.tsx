@@ -24,7 +24,6 @@ import {
   getDailyChallengeForDate,
   getTodayDateKey,
 } from "@/lib/daily-challenges";
-import { GenerateTrackModal } from "@/components/GenerateTrackModal";
 import {
   TracksExplorer,
   type DashboardTrackItem,
@@ -233,7 +232,13 @@ async function DashboardContent({
                 <span>Abrir Modo Chamados</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <GenerateTrackModal />
+              <Link
+                href="/suggestions"
+                className="inline-flex items-center gap-2 rounded-lg border border-line-active bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-ochre/60 hover:text-ochre"
+              >
+                <span>Sugerir Nova Trilha</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
 

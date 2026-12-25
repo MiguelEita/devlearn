@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { transpilePythonSubsetToJs } from "@/lib/python-subset";
+import { handleCodeEditorKeyDown } from "@/lib/code-editor-utils";
 
 type PlaygroundLang = "javascript" | "python";
 
@@ -368,6 +369,14 @@ export function PlaygroundClient() {
           <textarea
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) =>
+              handleCodeEditorKeyDown(
+                e,
+                code,
+                setCode,
+                language === "python" ? 4 : 2
+              )
+            }
             spellCheck={false}
             rows={15}
             className="w-full flex-1 resize-y bg-[#121110] p-4 font-mono text-xs leading-relaxed text-ink outline-none"

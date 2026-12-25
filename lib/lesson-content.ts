@@ -25,10 +25,37 @@ export interface LessonChallenge {
   explanation: string;
 }
 
+export interface LessonCodeInputActivity {
+  id?: string;
+  type: "code-input";
+  prompt: string;
+  language?: string;
+  starterCode?: string;
+  placeholder?: string;
+  hint?: string;
+  /** Respostas equivalentes aceitas após normalização flexível */
+  acceptedAnswers: string[];
+  /** Opcional: todas as regex (case-insensitive conforme idioma) devem casar para aceitar variações livres */
+  requiredPatterns?: string[];
+  /** Se true, ignora maiúsculas/minúsculas na validação */
+  caseInsensitive?: boolean;
+  /** Exemplo de solução exibido após o aluno acertar */
+  sampleSolution?: string;
+  explanation: string;
+}
+
+export interface LessonChoiceActivity extends LessonChallenge {
+  id?: string;
+}
+
+export type LessonActivity = LessonChoiceActivity | LessonCodeInputActivity;
+
 export interface LessonContentPayload {
   version: 1;
   theory: LessonTheory;
   challenge: LessonChallenge;
+  /** Sequência completa de atividades da lição (quando ausente, usa [challenge]) */
+  activities?: LessonActivity[];
 }
 
 export interface PublicLessonChallenge {
@@ -39,14 +66,178 @@ export interface PublicLessonChallenge {
   options: string[];
 }
 
+export interface PublicLessonChoiceActivity {
+  id: string;
+  type: "multiple-choice" | "code-fill";
+  prompt: string;
+  codeTemplate?: string;
+  language?: string;
+  options: string[];
+}
+
+export interface PublicLessonCodeInputActivity {
+  id: string;
+  type: "code-input";
+  prompt: string;
+  language?: string;
+  starterCode?: string;
+  placeholder?: string;
+  hint?: string;
+}
+
+export type PublicLessonActivity =
+  | PublicLessonChoiceActivity
+  | PublicLessonCodeInputActivity;
+
 export interface PublicLessonContent {
   version: 1;
   theory: LessonTheory;
   challenge: PublicLessonChallenge;
+  activities: PublicLessonActivity[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseActivity(raw: unknown, idx: number): LessonActivity | null {
+  if (!isRecord(raw)) return null;
+  const id = typeof raw.id === "string" && raw.id.trim().length > 0 ? raw.id.trim() : `act-${idx + 1}`;
+  const language = typeof raw.language === "string" ? raw.language : "javascript";
+  const explanation =
+    typeof raw.explanation === "string" && raw.explanation.trim().length > 0
+      ? raw.explanation
+      : "Ótimo trabalho! Revise os conceitos acima para fixar ainda melhor.";
+
+  if (raw.type === "code-input") {
+    const prompt = typeof raw.prompt === "string" ? raw.prompt.trim() : "";
+    const acceptedAnswers = Array.isArray(raw.acceptedAnswers)
+      ? raw.acceptedAnswers.filter((a): a is string => typeof a === "string" && a.trim().length > 0)
+      : [];
+    const requiredPatterns = Array.isArray(raw.requiredPatterns)
+      ? raw.requiredPatterns.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+      : undefined;
+
+    if (!prompt || (acceptedAnswers.length === 0 && (!requiredPatterns || requiredPatterns.length === 0))) {
+      return null;
+    }
+
+    return {
+      id,
+      type: "code-input",
+      prompt,
+      language,
+      starterCode: typeof raw.starterCode === "string" ? raw.starterCode : undefined,
+      placeholder: typeof raw.placeholder === "string" ? raw.placeholder : undefined,
+      hint: typeof raw.hint === "string" ? raw.hint : undefined,
+      acceptedAnswers,
+      requiredPatterns: requiredPatterns && requiredPatterns.length > 0 ? requiredPatterns : undefined,
+      caseInsensitive: typeof raw.caseInsensitive === "boolean" ? raw.caseInsensitive : undefined,
+      sampleSolution: typeof raw.sampleSolution === "string" ? raw.sampleSolution : acceptedAnswers[0],
+      explanation,
+    };
+  }
+
+  const options = Array.isArray(raw.options)
+    ? raw.options.filter((opt): opt is string => typeof opt === "string" && opt.trim().length > 0)
+    : [];
+  if (options.length < 2) return null;
+
+  const rawCorrectIndex =
+    typeof raw.correctIndex === "number" ? Math.trunc(raw.correctIndex) : 0;
+  const safeCorrectIndex =
+    rawCorrectIndex >= 0 && rawCorrectIndex < options.length ? rawCorrectIndex : 0;
+
+  return {
+    id,
+    type: raw.type === "code-fill" ? "code-fill" : "multiple-choice",
+    prompt:
+      typeof raw.prompt === "string" && raw.prompt.trim().length > 0
+        ? raw.prompt
+        : "Selecione a alternativa correta com base na lição:",
+    codeTemplate:
+      typeof raw.codeTemplate === "string" && raw.codeTemplate.trim().length > 0
+        ? raw.codeTemplate
+        : undefined,
+    language,
+    options,
+    correctIndex: safeCorrectIndex,
+    explanation,
+  };
+}
+
+export function getLessonActivities(payload: LessonContentPayload): LessonActivity[] {
+  if (Array.isArray(payload.activities) && payload.activities.length > 0) {
+    return payload.activities;
+  }
+  return [{ ...payload.challenge, id: "act-1" }];
+}
+
+function normalizeCodeForComparison(input: string, caseInsensitive: boolean): string {
+  let s = input
+    .replace(/\r\n/g, "\n")
+    .trim()
+    // Remove comentários de linha simples para evitar reprovar quem comentou a solução
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/^\s*#(?![0-9a-fA-F]{3,6}\b).*$/gm, "")
+    .replace(/^\s*--.*$/gm, "")
+    .trim();
+
+  // Normaliza aspas duplas para simples (em expressões comuns)
+  s = s.replace(/"/g, "'");
+  // Colapsa espaços e quebras de linha
+  s = s.replace(/\s+/g, " ");
+  // Remove espaços redundantes ao redor de operadores/pontuação
+  s = s.replace(/\s*([=+\-*/<>!:,;(){}\[\]])\s*/g, "$1");
+  // Remove ponto e vírgula final opcional
+  s = s.replace(/;+$/g, "");
+
+  if (caseInsensitive) {
+    s = s.toLowerCase();
+  }
+  return s.trim();
+}
+
+export function evaluateCodeInputAnswer(
+  userCode: string,
+  activity: LessonCodeInputActivity
+): boolean {
+  const trimmed = userCode.trim();
+  if (trimmed.length === 0 || trimmed.length > 4000) return false;
+
+  const lang = (activity.language ?? "").toLowerCase();
+  const caseInsensitive =
+    activity.caseInsensitive ??
+    (lang === "sql" || lang === "html" || lang === "css" || lang === "pseudocode");
+
+  const normalizedUser = normalizeCodeForComparison(trimmed, caseInsensitive);
+  if (!normalizedUser) return false;
+
+  // 1) Verifica equivalência normalizada contra acceptedAnswers
+  for (const accepted of activity.acceptedAnswers) {
+    if (normalizeCodeForComparison(accepted, caseInsensitive) === normalizedUser) {
+      return true;
+    }
+  }
+
+  // 2) Verifica requiredPatterns (permite soluções equivalentes com nomes/espaços variados)
+  if (activity.requiredPatterns && activity.requiredPatterns.length > 0) {
+    const compactText = trimmed
+      .replace(/\r\n/g, "\n")
+      .replace(/\s+/g, " ")
+      .trim();
+    const flags = caseInsensitive ? "i" : "";
+    const allMatch = activity.requiredPatterns.every((pattern) => {
+      try {
+        return new RegExp(pattern, flags).test(compactText);
+      } catch {
+        return false;
+      }
+    });
+    if (allMatch) return true;
+  }
+
+  return false;
 }
 
 export function parseLessonContent(rawContent: string): LessonContentPayload {
@@ -82,6 +273,12 @@ export function parseLessonContent(rawContent: string): LessonContentPayload {
         const safeCorrectIndex =
           rawCorrectIndex >= 0 && rawCorrectIndex < options.length ? rawCorrectIndex : 0;
 
+        const parsedActivities = Array.isArray(parsed.activities)
+          ? parsed.activities
+              .map((act, idx) => parseActivity(act, idx))
+              .filter((act): act is LessonActivity => act !== null)
+          : undefined;
+
         return {
           version: 1,
           theory: {
@@ -112,6 +309,8 @@ export function parseLessonContent(rawContent: string): LessonContentPayload {
                 ? challengeRaw.explanation
                 : "Ótimo trabalho! Revise os conceitos acima para fixar ainda melhor.",
           },
+          activities:
+            parsedActivities && parsedActivities.length > 0 ? parsedActivities : undefined,
         };
       }
     }
@@ -144,6 +343,30 @@ export function parseLessonContent(rawContent: string): LessonContentPayload {
 }
 
 export function toPublicLessonContent(payload: LessonContentPayload): PublicLessonContent {
+  const fullActivities = getLessonActivities(payload);
+  const publicActivities: PublicLessonActivity[] = fullActivities.map((act, idx) => {
+    const id = act.id ?? `act-${idx + 1}`;
+    if (act.type === "code-input") {
+      return {
+        id,
+        type: "code-input",
+        prompt: act.prompt,
+        language: act.language,
+        starterCode: act.starterCode,
+        placeholder: act.placeholder,
+        hint: act.hint,
+      };
+    }
+    return {
+      id,
+      type: act.type,
+      prompt: act.prompt,
+      codeTemplate: act.codeTemplate,
+      language: act.language,
+      options: act.options,
+    };
+  });
+
   return {
     version: payload.version,
     theory: payload.theory,
@@ -154,6 +377,7 @@ export function toPublicLessonContent(payload: LessonContentPayload): PublicLess
       language: payload.challenge.language,
       options: payload.challenge.options,
     },
+    activities: publicActivities,
   };
 }
 

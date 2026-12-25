@@ -1,5 +1,6 @@
 import { Difficulty } from "@prisma/client";
 import { serializeLessonContent, type LessonContentPayload } from "./lesson-content";
+import { buildEnrichedLessonPayload } from "./lesson-activities-catalog";
 
 export interface OfficialTrackSeed {
   title: string;
@@ -32,7 +33,9 @@ function makeLesson(
     order,
     xpReward,
     difficulty,
-    content: serializeLessonContent({ version: 1, ...payload }),
+    content: serializeLessonContent(
+      buildEnrichedLessonPayload(title, { version: 1, ...payload })
+    ),
   };
 }
 

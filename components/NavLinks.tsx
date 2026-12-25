@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Gamepad2, ShieldAlert, Swords, Trophy, User, Users } from "lucide-react";
+import {
+  Compass,
+  Gamepad2,
+  Lightbulb,
+  ShieldAlert,
+  Swords,
+  Trophy,
+  User,
+  Users,
+} from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/office", label: "Escritório", icon: Gamepad2 },
@@ -10,6 +19,7 @@ const NAV_ITEMS = [
   { href: "/duels", label: "X1", icon: Swords },
   { href: "/leaderboard", label: "Ranking", icon: Trophy },
   { href: "/community", label: "Comunidade", icon: Users },
+  { href: "/suggestions", label: "Sugerir", icon: Lightbulb },
   { href: "/profile", label: "Perfil", icon: User },
 ];
 
@@ -45,7 +55,9 @@ export function NavLinks({
             }`}
           >
             <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-ember" : ""}`} />
-            <span className="hidden lg:inline">{label}</span>
+            <span className={href === "/suggestions" ? "hidden xl:inline" : "hidden lg:inline"}>
+              {label}
+            </span>
             {href === "/duels" && pendingDuelsCount > 0 && (
               <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember px-1 font-mono text-[10px] font-bold text-[#100F0E]">
                 {pendingDuelsCount}

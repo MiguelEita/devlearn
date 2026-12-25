@@ -1,6 +1,7 @@
 import { Difficulty } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { serializeLessonContent, type LessonContentPayload } from "../lib/lesson-content";
+import { buildEnrichedLessonPayload } from "../lib/lesson-activities-catalog";
 import { OFFICIAL_TRACKS } from "./official-tracks";
 import { EXTRA_OFFICIAL_TRACKS } from "../lib/extra-official-tracks";
 
@@ -525,7 +526,9 @@ async function main() {
               lessons: {
                 create: mod.lessons.map((lesson) => ({
                   title: lesson.title,
-                  content: serializeLessonContent(lesson.payload),
+                  content: serializeLessonContent(
+                    buildEnrichedLessonPayload(lesson.title, lesson.payload)
+                  ),
                   order: lesson.order,
                   xpReward: lesson.xpReward,
                   difficulty: lesson.difficulty,
@@ -572,7 +575,9 @@ async function main() {
             lessons: {
               create: mod.lessons.map((lesson) => ({
                 title: lesson.title,
-                content: serializeLessonContent(lesson.payload),
+                content: serializeLessonContent(
+                  buildEnrichedLessonPayload(lesson.title, lesson.payload)
+                ),
                 order: lesson.order,
                 xpReward: lesson.xpReward,
                 difficulty: lesson.difficulty,

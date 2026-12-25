@@ -8,6 +8,7 @@ import {
   Code2,
   Coins,
   Flame,
+  Lightbulb,
   RotateCcw,
   ShoppingBag,
   Snowflake,
@@ -130,6 +131,14 @@ export function DailyGoalCard({
           >
             <Code2 className="h-3.5 w-3.5 text-sage" />
             <span>Playground</span>
+          </Link>
+
+          <Link
+            href="/suggestions"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3 py-2 text-xs font-semibold text-ink transition hover:border-ochre hover:text-ochre"
+          >
+            <Lightbulb className="h-3.5 w-3.5 text-ochre" />
+            <span>Sugerir Trilha</span>
           </Link>
 
           <Link

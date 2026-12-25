@@ -90,6 +90,8 @@ model User {
   mistakes                UserMistake[]
   postLikes               PostLike[]
   commentLikes            CommentLike[]
+  trackSuggestions        TrackSuggestion[]
+  trackSuggestionVotes    TrackSuggestionVote[]
 }
 
 model UserShopPurchase {
@@ -388,4 +390,38 @@ model GroupMember {
   group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@unique([userId, groupId])
+}
+
+enum TrackSuggestionStatus {
+  PENDING
+  PLANNED
+  APPROVED
+  REJECTED
+}
+
+model TrackSuggestion {
+  id          String                @id @default(uuid())
+  title       String
+  description String
+  category    String                @default("Linguagem")
+  status      TrackSuggestionStatus @default(PENDING)
+  authorId    String
+  createdAt   DateTime              @default(now())
+
+  author      User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes       TrackSuggestionVote[]
+
+  @@index([status, createdAt])
+}
+
+model TrackSuggestionVote {
+  id           String          @id @default(uuid())
+  suggestionId String
+  userId       String
+  createdAt    DateTime        @default(now())
+
+  suggestion   TrackSuggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([suggestionId, userId])
 }

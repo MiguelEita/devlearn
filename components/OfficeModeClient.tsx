@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  BookOpen,
   Briefcase,
   CheckCircle2,
   ChevronRight,
@@ -15,6 +16,8 @@ import {
   HelpCircle,
   Loader2,
   Lock,
+  Maximize2,
+  Minimize2,
   Play,
   Rocket,
   RotateCcw,
@@ -46,6 +49,7 @@ import { TicketLivePreview } from "@/components/TicketLivePreview";
 import { PixelNpcSprite } from "@/components/PixelSprites";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
 import { CareerBadge } from "@/components/CareerBadge";
+import { handleCodeEditorKeyDown } from "@/lib/code-editor-utils";
 
 interface OfficeModeClientProps {
   activeTrack: {
@@ -140,22 +144,35 @@ export function OfficeModeClient({
   const recentWarningKeysRef = useRef<string[]>([]);
   const recentDefeatIndicesRef = useRef<number[]>([]);
   const [strikeWarning, setStrikeWarning] = useState<OfficeWarningMessage | null>(null);
+  const [strikeModal, setStrikeModal] = useState<{
+    warning: OfficeWarningMessage;
+    livesRemaining: number;
+    maxLives: number;
+    compileError: string | null;
+    failedTests: TicketTestCaseResult[];
+  } | null>(null);
   const [defeatModal, setDefeatModal] = useState<OfficeDefeatMessage | null>(null);
   const [promotionModal, setPromotionModal] = useState<CareerRankInfo | null>(null);
+  const [editorTall, setEditorTall] = useState(false);
+  const [editorFullscreen, setEditorFullscreen] = useState(false);
 
   useLayoutEffect(() => {
     return () => {
       setDefeatModal(null);
+      setStrikeModal(null);
       setPromotionModal(null);
+      setEditorFullscreen(false);
     };
   }, []);
 
   useEffect(() => {
-    if (!defeatModal && !promotionModal) return;
+    if (!defeatModal && !strikeModal && !promotionModal && !editorFullscreen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         if (promotionModal) setPromotionModal(null);
         else if (defeatModal) setDefeatModal(null);
+        else if (strikeModal) setStrikeModal(null);
+        else if (editorFullscreen) setEditorFullscreen(false);
       }
     }
     const prevOverflow = document.body.style.overflow;
@@ -165,7 +182,7 @@ export function OfficeModeClient({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [defeatModal, promotionModal]);
+  }, [defeatModal, strikeModal, promotionModal, editorFullscreen]);
 
   // Sincroniza vidas e chamados entregues quando o servidor entrega novos props (ex: após recuperar vida pela Navbar)
   const completedPropKey = [...initialCompletedCodes].sort().join(",");
@@ -286,7 +303,9 @@ export function OfficeModeClient({
         setCompletedCodes((prev) => new Set(prev).add(activeTicket.code));
         setMissionState("success");
         setStrikeWarning(null);
+        setStrikeModal(null);
         setDefeatModal(null);
+        setEditorFullscreen(false);
         setLastXpEarned(data.xpEarned ?? 0);
         setCustomNpcSpeech(data.npcSpeech || activeTicket.npc.successSpeech);
         if (data.promotedTo) {
@@ -297,6 +316,8 @@ export function OfficeModeClient({
         setMissionState("failed");
         if (nextLives <= 0) {
           setStrikeWarning(null);
+          setStrikeModal(null);
+          setEditorFullscreen(false);
           triggerDefeatScreen();
         } else {
           const picked = pickStrikeWarning(
@@ -310,6 +331,13 @@ export function OfficeModeClient({
           ];
           setStrikeWarning(picked.message);
           setCustomNpcSpeech(picked.message.speech);
+          setStrikeModal({
+            warning: picked.message,
+            livesRemaining: nextLives,
+            maxLives: initialUser.maxLives,
+            compileError: data.evaluation?.compileError ?? null,
+            failedTests: (data.evaluation?.results ?? []).filter((r) => !r.passed),
+          });
         }
         router.refresh();
       }
@@ -360,6 +388,25 @@ export function OfficeModeClient({
           className="font-mono text-[11px] font-semibold text-ember hover:underline"
         >
           Trocar de Trilha →
+        </Link>
+      </div>
+
+      {/* Dica de Revisão na Trilha */}
+      <div className="flex flex-col gap-2.5 rounded-xl border border-ochre/30 bg-[#181511] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2.5 text-xs">
+          <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-ochre" />
+          <p className="leading-relaxed text-ink-muted">
+            <strong className="text-ink">Travou em algum chamado ou bateu dúvida?</strong> Volte
+            para a trilha <strong className="text-ochre">{activeTrack.title}</strong> para revisar
+            a teoria, exemplos e exercícios práticos — depois retorne aqui pronto para o deploy!
+          </p>
+        </div>
+        <Link
+          href="/#trilhas"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-ochre/40 bg-ochre/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-ochre transition hover:bg-ochre hover:text-[#100F0E]"
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          <span>Revisar na Trilha</span>
         </Link>
       </div>
 
@@ -672,24 +719,44 @@ export function OfficeModeClient({
                 <span className="font-mono text-xs font-medium text-ink">
                   {activeTicket.fileName}
                 </span>
+                <span className="hidden rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle sm:inline">
+                  Tab indenta
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setCodeByTicket((prev) => ({
-                    ...prev,
-                    [activeTicket.code]: activeTicket.starterCode,
-                  }))
-                }
-                className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 font-mono text-[11px] text-ink-subtle hover:text-ink"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Resetar código</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditorTall((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 font-mono text-[11px] text-ink-subtle transition hover:border-line-active hover:text-ink"
+                >
+                  <span>{editorTall ? "Altura padrão" : "Aumentar caixa"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorFullscreen(true)}
+                  className="inline-flex items-center gap-1 rounded border border-line-active bg-elevated px-2 py-1 font-mono text-[11px] font-semibold text-ink transition hover:border-ember hover:text-ember"
+                >
+                  <Maximize2 className="h-3 w-3" />
+                  <span>Tela cheia</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCodeByTicket((prev) => ({
+                      ...prev,
+                      [activeTicket.code]: activeTicket.starterCode,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 font-mono text-[11px] text-ink-subtle hover:text-ink"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Resetar</span>
+                </button>
+              </div>
             </div>
 
             <textarea
-              rows={9}
+              rows={editorTall ? 20 : 10}
               spellCheck={false}
               value={currentCode}
               onChange={(e) =>
@@ -698,7 +765,21 @@ export function OfficeModeClient({
                   [activeTicket.code]: e.target.value,
                 }))
               }
-              className="w-full resize-y bg-[#131211] p-4 font-mono text-sm leading-relaxed text-[#E5E3DE] outline-none"
+              onKeyDown={(e) =>
+                handleCodeEditorKeyDown(
+                  e,
+                  currentCode,
+                  (next) =>
+                    setCodeByTicket((prev) => ({
+                      ...prev,
+                      [activeTicket.code]: next,
+                    })),
+                  activeTicket.language === "python" ? 4 : 2
+                )
+              }
+              className={`w-full resize-y bg-[#131211] p-4 font-mono text-sm leading-relaxed text-[#E5E3DE] outline-none ${
+                editorTall ? "min-h-[420px]" : "min-h-[220px]"
+              }`}
             />
 
             {/* Barra de Ações */}
@@ -872,6 +953,330 @@ export function OfficeModeClient({
           )}
         </div>
       </div>
+
+      {/* Editor em Tela Cheia */}
+      {editorFullscreen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[72] flex items-center justify-center bg-black/85 p-3 backdrop-blur-xs sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Editor em tela cheia — ${activeTicket.fileName}`}
+          >
+            <div className="flex h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-line-active bg-[#121110] shadow-2xl">
+              {/* Cabeçalho Fullscreen */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-5 py-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Code2 className="h-4 w-4 text-ember" />
+                  <span className="font-mono text-xs font-bold text-ember">
+                    #{activeTicket.code}
+                  </span>
+                  <span className="text-xs font-bold text-ink">{activeTicket.title}</span>
+                  <span className="rounded border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] text-ink-subtle">
+                    {activeTicket.fileName} • Tab indenta
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCodeByTicket((prev) => ({
+                        ...prev,
+                        [activeTicket.code]: activeTicket.starterCode,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-ink-muted hover:text-ink"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Resetar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorFullscreen(false)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3 py-1.5 font-mono text-[11px] font-semibold text-ink hover:border-ember hover:text-ember"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    <span>Sair da Tela Cheia (Esc)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Corpo Fullscreen: Briefing compacto + Editor gigante + Saída */}
+              <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+                <div className="flex flex-col border-b border-line bg-canvas/80 p-4 lg:col-span-4 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-subtle">
+                    Briefing do Chamado
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                    {activeTicket.briefing}
+                  </p>
+                  <p className="mt-4 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-subtle">
+                    Critérios de Aceite
+                  </p>
+                  <ul className="mt-1.5 space-y-1.5 text-xs text-ink-muted">
+                    {activeTicket.acceptanceCriteria.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ember" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-4 rounded-lg border border-ochre/30 bg-ochre/10 p-3 text-[11px] text-ochre">
+                    <strong>Dica:</strong> {activeTicket.hint}
+                  </div>
+                  {testOutput && (
+                    <div className="mt-4 space-y-2 border-t border-line pt-3">
+                      <p className="font-mono text-[10px] font-bold uppercase text-ink">
+                        Resultado dos Testes:{" "}
+                        <span className={testOutput.allPassed ? "text-sage" : "text-ember"}>
+                          {testOutput.allPassed ? "TUDO VERDE" : "COM FALHAS"}
+                        </span>
+                      </p>
+                      {testOutput.compileError ? (
+                        <p className="rounded border border-ember/40 bg-ember/10 p-2 font-mono text-[11px] text-ember">
+                          {testOutput.compileError}
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {testOutput.results.map((tc, i) => (
+                            <div
+                              key={i}
+                              className={`rounded border px-2.5 py-1.5 text-[11px] ${
+                                tc.passed
+                                  ? "border-sage/30 bg-[#141916] text-sage"
+                                  : "border-ember/35 bg-[#1B1413] text-ember"
+                              }`}
+                            >
+                              <p className="font-semibold text-ink">{tc.name}</p>
+                              <p className="font-mono text-[10px] text-ink-muted">{tc.details}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex min-h-0 flex-1 flex-col lg:col-span-8">
+                  <textarea
+                    spellCheck={false}
+                    value={currentCode}
+                    onChange={(e) =>
+                      setCodeByTicket((prev) => ({
+                        ...prev,
+                        [activeTicket.code]: e.target.value,
+                      }))
+                    }
+                    onKeyDown={(e) =>
+                      handleCodeEditorKeyDown(
+                        e,
+                        currentCode,
+                        (next) =>
+                          setCodeByTicket((prev) => ({
+                            ...prev,
+                            [activeTicket.code]: next,
+                          })),
+                        activeTicket.language === "python" ? 4 : 2
+                      )
+                    }
+                    className="h-full min-h-[280px] w-full flex-1 resize-none bg-[#121110] p-5 font-mono text-sm leading-relaxed text-[#E5E3DE] outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Rodapé Fullscreen */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-3">
+                <div className="flex items-center gap-2 font-mono text-xs text-ink-muted">
+                  <Heart className="h-3.5 w-3.5 fill-ember/25 text-ember" />
+                  <span>
+                    Vidas: {lives}/{initialUser.maxLives}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRunLocalTests}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line-active bg-elevated px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-hover"
+                  >
+                    <Play className="h-3.5 w-3.5 text-sage" />
+                    <span>Testar Localmente</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deploying || isBlocked}
+                    onClick={handleDeploy}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ember px-4 py-2 text-xs font-semibold text-[#100F0E] transition hover:bg-ember-hover disabled:opacity-50"
+                  >
+                    {deploying ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Rocket className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {isActiveTicketDone
+                        ? "Reenviar Deploy"
+                        : `Fazer Deploy (+${activeTicket.xpReward} XP)`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal de Strike / Deploy Reprovado (quando erra deploy e ainda tem vidas) */}
+      {strikeModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[74] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-xs sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="office-strike-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setStrikeModal(null);
+            }}
+          >
+            <div className="animate-bubble-pop relative my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border-2 border-ochre/70 bg-[#171410] shadow-2xl">
+              <button
+                type="button"
+                onClick={() => setStrikeModal(null)}
+                aria-label="Fechar aviso de deploy reprovado"
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-muted transition hover:bg-elevated hover:text-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              {/* Faixa de Alerta Strike */}
+              <div className="border-b border-ochre/35 bg-ochre/15 px-6 py-4">
+                <div className="flex items-center gap-2 font-mono text-[11px] font-extrabold uppercase tracking-widest text-ochre">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>{strikeModal.warning.badge} • DEPLOY REPROVADO</span>
+                </div>
+                <h2
+                  id="office-strike-title"
+                  className="mt-1 font-mono text-xl font-extrabold tracking-tight text-ink sm:text-2xl"
+                >
+                  {strikeModal.warning.headline}
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Seu código falhou nos testes de produção e custou -1 vida.
+                </p>
+              </div>
+
+              <div className="space-y-4 p-6">
+                {/* Medidor de Strikes */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className="font-semibold text-ochre">STRIKES DE PRODUÇÃO</span>
+                    <span className="font-bold text-ember">
+                      {strikeModal.maxLives - strikeModal.livesRemaining} / {strikeModal.maxLives}{" "}
+                      • RESTAM {strikeModal.livesRemaining} VIDAS
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {Array.from({ length: strikeModal.maxLives }).map((_, i) => {
+                      const used = i < strikeModal.maxLives - strikeModal.livesRemaining;
+                      return (
+                        <div
+                          key={i}
+                          className={`h-2 rounded-full ${
+                            used
+                              ? "bg-ember shadow-[0_0_8px_rgba(224,90,71,0.45)]"
+                              : "bg-elevated"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chefe / NPC Pixel Art + Mensagem */}
+                <div className="flex flex-col items-center gap-4 rounded-xl border border-line-active bg-surface p-4 sm:flex-row sm:items-start">
+                  <div className="flex shrink-0 flex-col items-center">
+                    <div className="rounded-xl border border-ochre/35 bg-[#1D1812] p-2">
+                      <PixelNpcSprite
+                        npcId={activeTicket.npc.id}
+                        stepFrame={0}
+                        facing="right"
+                        size={72}
+                      />
+                    </div>
+                    <span className="mt-1.5 font-mono text-[10px] font-bold text-ink">
+                      {activeTicket.npc.name}
+                    </span>
+                    <span className="font-mono text-[9px] text-ink-subtle">
+                      {activeTicket.npc.role}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 text-center sm:text-left">
+                    <p className="font-mono text-xs leading-relaxed text-ink">
+                      &ldquo;{strikeModal.warning.speech}&rdquo;
+                    </p>
+                    <p className="rounded-md border border-line bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-sage">
+                      Dica: clique em &ldquo;Testar Localmente&rdquo; antes do deploy — testes
+                      locais são grátis e não tiram vidas!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Resumo do erro */}
+                {(strikeModal.compileError || strikeModal.failedTests.length > 0) && (
+                  <div className="rounded-xl border border-ember/35 bg-[#1B1413] p-3.5 text-xs">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-ember">
+                      O que falhou no pipeline:
+                    </p>
+                    {strikeModal.compileError ? (
+                      <p className="mt-1 font-mono text-[11px] text-ink">
+                        {strikeModal.compileError}
+                      </p>
+                    ) : (
+                      <ul className="mt-1.5 space-y-1 font-mono text-[11px] text-ink-muted">
+                        {strikeModal.failedTests.slice(0, 2).map((tc, idx) => (
+                          <li key={idx}>
+                            <strong className="text-ink">✗ {tc.name}:</strong> {tc.details}
+                          </li>
+                        ))}
+                        {strikeModal.failedTests.length > 2 && (
+                          <li className="text-ember">
+                            + {strikeModal.failedTests.length - 2} outro(s) teste(s) falharam.
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                {/* Ações */}
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <Link
+                    href="/#trilhas"
+                    onClick={() => {
+                      setStrikeModal(null);
+                      setEditorFullscreen(false);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-muted transition hover:border-ochre hover:text-ochre"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>Revisar na Trilha</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setStrikeModal(null)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-ochre px-5 py-2 text-xs font-bold text-[#100F0E] transition hover:brightness-110"
+                  >
+                    <Code2 className="h-3.5 w-3.5" />
+                    <span>Corrigir Código</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Tela de Derrota / Demissão (5/5 Strikes — 0 Vidas) */}
       {defeatModal &&

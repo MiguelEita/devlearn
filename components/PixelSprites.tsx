@@ -157,8 +157,11 @@ export function PixelPlayerDesk({
 }) {
   const hasPlant = deskItems.includes("plant");
   const hasCoffeePro = deskItems.includes("coffee-pro");
+  const hasHeadset = deskItems.includes("headset");
+  const hasPoster = deskItems.includes("poster");
   const hasRgbKeyboard = deskItems.includes("rgb-keyboard");
   const hasDualMonitor = deskItems.includes("dual-monitor");
+  const hasTrophy = deskItems.includes("trophy");
   const hasCat = deskItems.includes("cat");
 
   return (
@@ -178,11 +181,29 @@ export function PixelPlayerDesk({
       <rect x="20" y="15" width="2" height="6" fill="#3D3A36" />
       <rect x="18" y="21" width="6" height="1" fill="#3D3A36" />
 
+      {/* Quadro Pixel Art na parede (item da loja) */}
+      {hasPoster && (
+        <g>
+          <rect x="6" y="0" width="6" height="4" fill="#3D3A36" />
+          <rect x="7" y="1" width="4" height="2" fill="#18181B" />
+          <rect x="7" y="1" width="2" height="1" fill="#E05A47" />
+          <rect x="9" y="2" width="2" height="1" fill="#38BDF8" />
+        </g>
+      )}
+
       {/* Player sentado digitando */}
       <g className="animate-pixel-type">
         {/* Cabelo + fone */}
         <rect x="15" y="4" width="5" height="2" fill="#1F1C1A" />
         <rect x="19" y="5" width="1" height="3" fill="#1F1C1A" />
+        {/* Headset Gamer Neon (item da loja) */}
+        {hasHeadset && (
+          <g>
+            <rect x="15" y="3" width="5" height="1" fill="#22D3EE" />
+            <rect x="17" y="6" width="2" height="2" fill="#A78BFA" />
+            <rect x="18" y="7" width="1" height="1" fill="#22D3EE" className="animate-pixel-blink" />
+          </g>
+        )}
         {/* Rosto olhando pro monitor (esquerda) */}
         <rect x="14" y="6" width="5" height="4" fill="#EBC19B" />
         <rect x="15" y="7" width="1" height="1" fill="#100F0E" />
@@ -261,6 +282,16 @@ export function PixelPlayerDesk({
           <rect x="8" y="18" width="1" height="1" fill="#100F0E" />
           {/* Rabinho */}
           <rect x="5" y="18" width="1" height="2" fill="#E5984A" className="animate-pixel-bob" />
+        </g>
+      )}
+
+      {/* Troféu Dourado na mesa (item da loja) */}
+      {hasTrophy && (
+        <g>
+          <rect x="23" y="18" width="3" height="2" fill="#D9A05B" />
+          <rect x="24" y="20" width="1" height="1" fill="#F2C679" />
+          <rect x="23" y="21" width="3" height="1" fill="#735743" />
+          <rect x="24" y="18" width="1" height="1" fill="#FEF08A" className="animate-pixel-blink" />
         </g>
       )}
 

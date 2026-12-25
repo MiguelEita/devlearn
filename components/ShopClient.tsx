@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   Check,
   Coins,
   Gamepad2,
@@ -31,6 +32,7 @@ interface ShopClientProps {
     lives: number;
     maxLives: number;
     equippedFrame: string | null;
+    equippedTitle: string;
     equippedDeskItems: string[];
   };
   ownedItemIds: string[];
@@ -43,6 +45,7 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
   const [streakFreezes, setStreakFreezes] = useState(user.streakFreezes);
   const [lives, setLives] = useState(user.lives);
   const [equippedFrame, setEquippedFrame] = useState<string | null>(user.equippedFrame);
+  const [equippedTitle, setEquippedTitle] = useState<string>(user.equippedTitle);
   const [equippedDeskItems, setEquippedDeskItems] = useState<string[]>(
     user.equippedDeskItems
   );
@@ -71,6 +74,7 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
         streakFreezes?: number;
         lives?: number;
         equippedFrame?: string | null;
+        equippedTitle?: string;
         equippedDeskItems?: string[];
         error?: string;
       };
@@ -82,6 +86,7 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
       if (typeof data.streakFreezes === "number") setStreakFreezes(data.streakFreezes);
       if (typeof data.lives === "number") setLives(data.lives);
       if (data.equippedFrame !== undefined) setEquippedFrame(data.equippedFrame);
+      if (typeof data.equippedTitle === "string") setEquippedTitle(data.equippedTitle);
       if (Array.isArray(data.equippedDeskItems)) {
         setEquippedDeskItems(data.equippedDeskItems);
       }
@@ -156,6 +161,35 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
     }
   }
 
+  async function handleEquipTitle(titleItemId: string | null, itemId: string) {
+    if (busyId) return;
+    setBusyId(itemId);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/shop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "EQUIP_TITLE", titleItemId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        equippedTitle?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setFeedback({ type: "error", message: data.error || "Erro ao equipar título." });
+        return;
+      }
+      if (typeof data.equippedTitle === "string") {
+        setEquippedTitle(data.equippedTitle);
+      }
+      router.refresh();
+    } catch {
+      setFeedback({ type: "error", message: "Erro de conexão ao atualizar título." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho + Preview ao Vivo da Mesa 2D e Avatar */}
@@ -221,6 +255,9 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
               <span className="font-mono text-[10px] text-ink-subtle">
                 {equippedFrame ? `Moldura: ${equippedFrame}` : "Sem moldura"}
               </span>
+              <span className="rounded-md border border-ochre/40 bg-ochre/10 px-2 py-0.5 font-mono text-[10px] font-bold text-ochre">
+                {equippedTitle}
+              </span>
             </div>
           </div>
         </div>
@@ -243,8 +280,9 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
         {(
           [
             { id: "desk", label: "Mesa 2D Pixel Art", icon: Gamepad2 },
-            { id: "consumable", label: "Ofensiva & Vidas", icon: Shield },
+            { id: "title", label: "Títulos", icon: Award },
             { id: "frame", label: "Molduras de Avatar", icon: Sparkles },
+            { id: "consumable", label: "Ofensiva & Vidas", icon: Shield },
           ] as const
         ).map(({ id, label, icon: Icon }) => (
           <button
@@ -274,6 +312,9 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
           const isEquippedFrame =
             item.category === "frame" &&
             Boolean(item.visualKey && equippedFrame === item.visualKey);
+          const isEquippedTitle =
+            item.category === "title" &&
+            Boolean(item.titleLabel && equippedTitle === item.titleLabel);
           const canAfford = coins >= item.price;
           const isBusy = busyId === item.id;
 
@@ -281,7 +322,7 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
             <div
               key={item.id}
               className={`flex flex-col justify-between gap-4 rounded-xl border p-5 transition ${
-                isEquippedDesk || isEquippedFrame
+                isEquippedDesk || isEquippedFrame || isEquippedTitle
                   ? "border-sage/45 bg-[#131915]"
                   : "border-line bg-surface"
               }`}
@@ -338,6 +379,28 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
                         <Check className="h-3.5 w-3.5" />
                       ) : null}
                       <span>{isEquippedDesk ? "Na sua mesa 2D (Remover)" : "Colocar na Mesa 2D"}</span>
+                    </button>
+                  ) : item.category === "title" ? (
+                    <button
+                      type="button"
+                      disabled={busyId !== null}
+                      onClick={() =>
+                        handleEquipTitle(isEquippedTitle ? null : item.id, item.id)
+                      }
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition ${
+                        isEquippedTitle
+                          ? "border border-sage/45 bg-sage/15 text-sage hover:bg-sage/25"
+                          : "border border-line-active bg-elevated text-ink hover:bg-hover"
+                      }`}
+                    >
+                      {isBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : isEquippedTitle ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Award className="h-3.5 w-3.5 text-ochre" />
+                      )}
+                      <span>{isEquippedTitle ? "Título Equipado (Remover)" : "Equipar Título"}</span>
                     </button>
                   ) : (
                     <button
