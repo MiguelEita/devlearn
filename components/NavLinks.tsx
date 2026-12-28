@@ -46,7 +46,7 @@ export function NavLinks({
             href={href}
             title={label}
             aria-label={label}
-            className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:text-[13px] ${
+            className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition ${
               href === "/profile" ? "lg:hidden" : ""
             } ${
               isActive
@@ -72,10 +72,10 @@ export function NavLinks({
           href="/admin"
           title="Painel Admin"
           aria-label="Painel Admin"
-          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:px-2.5 sm:text-[13px] ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-semibold transition ${
             pathname.startsWith("/admin")
-              ? "bg-ochre/20 text-ochre ring-1 ring-ochre/45"
-              : "text-ochre/85 hover:bg-ochre/10 hover:text-ochre"
+              ? "border-ochre/60 bg-ochre/20 text-ochre"
+              : "border-ochre/30 bg-ochre/10 text-ochre hover:border-ochre/60 hover:bg-ochre/20"
           }`}
         >
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" />

@@ -105,7 +105,7 @@ async function NavbarRightSection() {
             avatarFrame={user.equippedFrame}
             size="sm"
           />
-          <span className="hidden max-w-[84px] truncate text-xs font-medium text-ink xl:inline">
+          <span className="hidden max-w-[78px] truncate text-xs font-medium text-ink 2xl:inline">
             {user.name || user.username}
           </span>
         </Link>
@@ -144,8 +144,8 @@ function RightSkeleton() {
 export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm print:hidden">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link href="/" className="group flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ember text-[#100F0E] transition group-hover:bg-ember-hover">
               <Terminal className="h-4 w-4 stroke-[2.5]" />
@@ -155,7 +155,7 @@ export function Navbar() {
             </span>
           </Link>
 
-          <div className="hidden md:block">
+          <div className="hidden min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] md:block [&::-webkit-scrollbar]:hidden">
             <Suspense fallback={<div className="h-8 w-44" aria-hidden="true" />}>
               <AuthenticatedNavLinks />
             </Suspense>
