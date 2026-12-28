@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
-import { getDaysLeftInBrazilWeek } from "@/lib/streak";
+import {
+  computeAndSyncStreaksForUsers,
+  getDaysLeftInBrazilWeek,
+} from "@/lib/streak";
 import {
   LeaderboardClient,
   type RankedPlayer,
@@ -32,32 +35,44 @@ async function LeaderboardContent() {
     },
   });
 
-  const friendships = currentUser
-    ? await prisma.friendship.findMany({
-        where: { userId: currentUser.id },
-        select: { friendId: true },
-      })
-    : [];
+  const [friendships, liveStreaks] = await Promise.all([
+    currentUser
+      ? prisma.friendship.findMany({
+          where: { userId: currentUser.id },
+          select: { friendId: true },
+        })
+      : Promise.resolve([]),
+    computeAndSyncStreaksForUsers(
+      prisma,
+      allUsers.map((u) => ({
+        id: u.id,
+        streak: u.streak,
+        streakFreezes: u.streakFreezes,
+      }))
+    ),
+  ]);
 
   const friendIds = new Set(friendships.map((f) => f.friendId));
 
-  const players: RankedPlayer[] = allUsers.map((u) => ({
-    id: u.id,
-    name: u.name,
-    username: u.username,
-    title: u.title,
-    avatarUrl: u.avatarUrl,
-    avatarColor: u.avatarColor,
-    avatarIcon: u.avatarIcon,
-    equippedFrame: u.equippedFrame,
-    xp: u.xp,
-    weeklyXp: u.weeklyXp,
-    streak: u.streak,
-    completedLessons: u._count.progress,
-    completedTickets: u._count.ticketCompletions,
-    isFriend: friendIds.has(u.id),
-    isCurrentUser: currentUser ? u.id === currentUser.id : false,
-  }));
+  const players: RankedPlayer[] = allUsers
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      username: u.username,
+      title: u.title,
+      avatarUrl: u.avatarUrl,
+      avatarColor: u.avatarColor,
+      avatarIcon: u.avatarIcon,
+      equippedFrame: u.equippedFrame,
+      xp: u.xp,
+      weeklyXp: u.weeklyXp,
+      streak: liveStreaks.get(u.id) ?? 0,
+      completedLessons: u._count.progress,
+      completedTickets: u._count.ticketCompletions,
+      isFriend: friendIds.has(u.id),
+      isCurrentUser: currentUser ? u.id === currentUser.id : false,
+    }))
+    .sort((a, b) => b.weeklyXp - a.weeklyXp || b.xp - a.xp || b.streak - a.streak);
 
   // Dias restantes até segunda-feira 00:00 (fuso America/Sao_Paulo)
   const daysLeftInWeek = getDaysLeftInBrazilWeek();

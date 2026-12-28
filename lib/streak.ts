@@ -208,6 +208,133 @@ export async function calculateUserStreak(
 }
 
 /**
+ * Calcula e sincroniza em lote (sem N+1) a ofensiva real atual de múltiplos usuários
+ * no fuso horário de Brasília (America/Sao_Paulo).
+ *
+ * Garante que o Ranking, perfis públicos e o cron diário das 00:00 nunca mostrem
+ * ofensiva antiga/congelada de usuários que passaram um dia inteiro sem completar
+ * nenhuma lição, chamado ou Bug do Dia.
+ */
+export async function computeAndSyncStreaksForUsers(
+  db: StreakDbClient,
+  users: Array<{ id: string; streak: number; streakFreezes?: number }>,
+  now = new Date()
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (users.length === 0) return result;
+
+  const userIds = users.map((u) => u.id);
+  const [lessonDates, ticketDates, dailyBugDates, freezeRows] = await Promise.all([
+    db.userProgress.findMany({
+      where: {
+        userId: { in: userIds },
+        completed: true,
+        completedAt: { not: null },
+      },
+      select: { userId: true, completedAt: true },
+    }),
+    db.ticketCompletion.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, completedAt: true },
+    }),
+    db.dailyChallengeAttempt.findMany({
+      where: { userId: { in: userIds }, correct: true },
+      select: { userId: true, createdAt: true },
+    }),
+    db.streakFreezeUsage.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, dateKey: true },
+    }),
+  ]);
+
+  const daysByUser = new Map<string, Set<number>>();
+  const addDay = (uid: string, dayIdx: number) => {
+    let set = daysByUser.get(uid);
+    if (!set) {
+      set = new Set<number>();
+      daysByUser.set(uid, set);
+    }
+    set.add(dayIdx);
+  };
+
+  for (const row of lessonDates) {
+    if (row.completedAt) addDay(row.userId, getBrazilDayIndex(row.completedAt));
+  }
+  for (const row of ticketDates) {
+    addDay(row.userId, getBrazilDayIndex(row.completedAt));
+  }
+  for (const row of dailyBugDates) {
+    addDay(row.userId, getBrazilDayIndex(row.createdAt));
+  }
+  for (const row of freezeRows) {
+    const idx = getDayIndexFromBrazilDateKey(row.dateKey);
+    if (idx !== null) addDay(row.userId, idx);
+  }
+
+  const todayIdx = getBrazilDayIndex(now);
+  const yesterdayIdx = todayIdx - 1;
+  const twoDaysAgoIdx = todayIdx - 2;
+  const yesterdayKey = getBrazilDateKeyFromDayIndex(yesterdayIdx);
+
+  const updates: Array<Promise<unknown>> = [];
+
+  for (const u of users) {
+    const activeDays = daysByUser.get(u.id) ?? new Set<number>();
+
+    // Proteção automática de ontem caso possua Congelamento de Ofensiva
+    if (
+      !activeDays.has(yesterdayIdx) &&
+      activeDays.has(twoDaysAgoIdx) &&
+      (u.streakFreezes ?? 0) > 0
+    ) {
+      const consumed = await db.user.updateMany({
+        where: { id: u.id, streakFreezes: { gt: 0 } },
+        data: { streakFreezes: { decrement: 1 } },
+      });
+      if (consumed.count === 1) {
+        await db.streakFreezeUsage.createMany({
+          data: [{ userId: u.id, dateKey: yesterdayKey }],
+          skipDuplicates: true,
+        });
+        activeDays.add(yesterdayIdx);
+      }
+    }
+
+    let cursor: number | null = null;
+    if (activeDays.has(todayIdx)) {
+      cursor = todayIdx;
+    } else if (activeDays.has(yesterdayIdx)) {
+      cursor = yesterdayIdx;
+    }
+
+    let effectiveStreak = 0;
+    if (cursor !== null) {
+      while (activeDays.has(cursor)) {
+        effectiveStreak += 1;
+        cursor -= 1;
+      }
+    }
+
+    result.set(u.id, effectiveStreak);
+
+    if (effectiveStreak !== u.streak) {
+      updates.push(
+        db.user.updateMany({
+          where: { id: u.id, streak: u.streak },
+          data: { streak: effectiveStreak },
+        })
+      );
+    }
+  }
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
+  }
+
+  return result;
+}
+
+/**
  * Calcula quanto XP o usuário ganhou hoje (America/Sao_Paulo) para a barra de Meta Diária.
  */
 export async function getTodayEarnedXp(

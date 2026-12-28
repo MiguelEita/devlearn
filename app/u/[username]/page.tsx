@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { parseEquippedDeskItems } from "@/lib/shop-catalog";
+import { computeAndSyncStreaksForUsers } from "@/lib/streak";
 import {
   buildActivityCalendar,
   computeUserAchievements,
@@ -55,12 +56,22 @@ async function PublicProfileContent({
       xp: true,
       weeklyXp: true,
       streak: true,
+      streakFreezes: true,
     },
   });
 
   if (!targetUser) {
     notFound();
   }
+
+  const liveStreakMap = await computeAndSyncStreaksForUsers(prisma, [
+    {
+      id: targetUser.id,
+      streak: targetUser.streak,
+      streakFreezes: targetUser.streakFreezes,
+    },
+  ]);
+  const liveStreak = liveStreakMap.get(targetUser.id) ?? 0;
 
   const [
     progressRows,
@@ -210,7 +221,7 @@ async function PublicProfileContent({
     jsCompletedCount,
     jsTotalCount,
     completedTicketCodes: ticketRows.map((t) => t.ticketCode),
-    streak: targetUser.streak,
+    streak: liveStreak,
     friendsCount,
     groupsCount,
     postsCount: postRows.length,
@@ -233,6 +244,7 @@ async function PublicProfileContent({
     <PublicProfileClient
       profile={{
         ...targetUser,
+        streak: liveStreak,
         equippedDeskItems: parseEquippedDeskItems(targetUser.equippedDeskItems),
         completedLessons: progressRows.length,
         completedTickets: ticketRows.length,
