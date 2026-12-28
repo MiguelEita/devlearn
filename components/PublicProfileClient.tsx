@@ -23,6 +23,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { AchievementsPanel } from "@/components/AchievementsPanel";
 import { SocialLinksBar } from "@/components/SocialLinksBar";
 import { CareerBadge } from "@/components/CareerBadge";
+import { ProfileOfficeShowcase } from "@/components/ProfileOfficeShowcase";
 import {
   CertificatesSection,
   type CertificateTrackRow,
@@ -46,6 +47,7 @@ export interface PublicProfileUser {
   avatarColor: string;
   avatarIcon: string;
   equippedFrame?: string | null;
+  equippedDeskItems?: string[];
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -281,6 +283,15 @@ export function PublicProfileClient({
           </div>
         </div>
       </section>
+
+      {/* Escritório 2D Personalizado visível no Perfil Público */}
+      <ProfileOfficeShowcase
+        ownerName={displayName}
+        avatarColor={profile.avatarColor}
+        deskItems={profile.equippedDeskItems ?? []}
+        completedTickets={profile.completedTickets}
+        isOwnProfile={isOwnProfile}
+      />
 
       {/* Abas: Conquistas | Comentários & Posts na Comunidade */}
       <div className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-surface p-1 text-xs font-semibold">

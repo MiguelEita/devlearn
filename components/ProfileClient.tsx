@@ -33,6 +33,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { AchievementsPanel } from "@/components/AchievementsPanel";
 import { SocialLinksBar } from "@/components/SocialLinksBar";
 import { CareerBadge } from "@/components/CareerBadge";
+import { ProfileOfficeShowcase } from "@/components/ProfileOfficeShowcase";
 import {
   CertificatesSection,
   type CertificateTrackRow,
@@ -61,6 +62,7 @@ export interface ProfileUserData {
   avatarColor: string;
   avatarIcon: string;
   equippedFrame?: string | null;
+  equippedDeskItems?: string[];
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -80,6 +82,7 @@ export interface SwitchableProfile {
   avatarColor: string;
   avatarIcon: string;
   equippedFrame?: string | null;
+  equippedDeskItems?: string[];
   xp: number;
   weeklyXp: number;
   streak: number;
@@ -597,6 +600,13 @@ export function ProfileClient({
 
           {mode === "achievements" && (
             <div className="space-y-6">
+              <ProfileOfficeShowcase
+                ownerName={currentUser.name || currentUser.username}
+                avatarColor={avatarColor}
+                deskItems={currentUser.equippedDeskItems ?? []}
+                completedTickets={currentUser.completedTickets}
+                isOwnProfile
+              />
               <CertificatesSection tracks={certificateTracks} canIssue />
               <AchievementsPanel
                 achievements={achievements}

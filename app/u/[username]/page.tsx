@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { parseEquippedDeskItems } from "@/lib/shop-catalog";
 import {
   buildActivityCalendar,
   computeUserAchievements,
@@ -50,6 +51,7 @@ async function PublicProfileContent({
       avatarColor: true,
       avatarIcon: true,
       equippedFrame: true,
+      equippedDeskItems: true,
       xp: true,
       weeklyXp: true,
       streak: true,
@@ -231,6 +233,7 @@ async function PublicProfileContent({
     <PublicProfileClient
       profile={{
         ...targetUser,
+        equippedDeskItems: parseEquippedDeskItems(targetUser.equippedDeskItems),
         completedLessons: progressRows.length,
         completedTickets: ticketRows.length,
         friendsCount,

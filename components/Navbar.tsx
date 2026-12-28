@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { DISCORD_INVITE_URL, isUserAdmin } from "@/lib/site-config";
 import { NavLinks } from "@/components/NavLinks";
+import { AppMenuDrawer } from "@/components/AppMenuDrawer";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LogoutButton } from "@/components/LogoutButton";
@@ -116,16 +117,47 @@ async function NavbarRightSection() {
   );
 }
 
-async function AuthenticatedNavLinks() {
+async function AuthenticatedNavControls() {
   await connection();
   const user = await getCurrentUser();
   if (!user) return null;
 
   const pendingDuelsCount = await prisma.duel.count({
     where: {
-      opponentId: user.id,
-      status: { in: ["PENDING", "ACTIVE"] },
-      opponentDoneAt: null,
+      OR: [
+        // Convites aguardando você aceitar
+        { opponentId: user.id, status: "PENDING" },
+        // Partidas aceitas onde falta a sua jogada
+        { opponentId: user.id, status: "ACTIVE", opponentDoneAt: null },
+        { challengerId: user.id, status: "ACTIVE", challengerDoneAt: null },
+      ],
+    },
+  });
+
+  const admin = isUserAdmin(user);
+
+  return (
+    <>
+      <AppMenuDrawer isAdmin={admin} pendingDuelsCount={pendingDuelsCount} />
+      <div className="hidden md:block">
+        <NavLinks isAdmin={admin} pendingDuelsCount={pendingDuelsCount} />
+      </div>
+    </>
+  );
+}
+
+async function AuthenticatedMobileNavLinks() {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const pendingDuelsCount = await prisma.duel.count({
+    where: {
+      OR: [
+        { opponentId: user.id, status: "PENDING" },
+        { opponentId: user.id, status: "ACTIVE", opponentDoneAt: null },
+        { challengerId: user.id, status: "ACTIVE", challengerDoneAt: null },
+      ],
     },
   });
 
@@ -145,7 +177,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm print:hidden">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link href="/" className="group flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ember text-[#100F0E] transition group-hover:bg-ember-hover">
               <Terminal className="h-4 w-4 stroke-[2.5]" />
@@ -155,11 +187,9 @@ export function Navbar() {
             </span>
           </Link>
 
-          <div className="hidden min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] md:block [&::-webkit-scrollbar]:hidden">
-            <Suspense fallback={<div className="h-8 w-44" aria-hidden="true" />}>
-              <AuthenticatedNavLinks />
-            </Suspense>
-          </div>
+          <Suspense fallback={<div className="h-8 w-36" aria-hidden="true" />}>
+            <AuthenticatedNavControls />
+          </Suspense>
         </div>
 
         <Suspense fallback={<RightSkeleton />}>
@@ -167,11 +197,11 @@ export function Navbar() {
         </Suspense>
       </div>
 
-      {/* Barra de navegação secundária limpa em telas mobile (evita overflow horizontal) */}
+      {/* Barra de navegação secundária limpa em telas mobile */}
       <div className="overflow-x-auto border-t border-line/70 px-3 py-1.5 md:hidden">
         <div className="mx-auto flex w-max items-center justify-center">
           <Suspense fallback={<div className="h-8 w-48" aria-hidden="true" />}>
-            <AuthenticatedNavLinks />
+            <AuthenticatedMobileNavLinks />
           </Suspense>
         </div>
       </div>

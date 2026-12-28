@@ -47,30 +47,40 @@ export async function GET(
       return NextResponse.json({ error: "Você não participa deste duelo." }, { status: 403 });
     }
 
+    if (duel.status === DuelStatus.PENDING) {
+      return NextResponse.json(
+        {
+          error:
+            "Este X1 ainda está aguardando o desafiado aceitar o convite antes de começar.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (duel.status === DuelStatus.DECLINED || duel.status === DuelStatus.COMPLETED) {
+      return NextResponse.json(
+        { error: "Este duelo X1 já foi encerrado." },
+        { status: 409 }
+      );
+    }
+
     const isChallenger = duel.challengerId === user.id;
     const alreadyPlayed = isChallenger
       ? Boolean(duel.challengerDoneAt)
       : Boolean(duel.opponentDoneAt);
 
     // Registra o início oficial do cronômetro no servidor na 1ª abertura (impede falsificação de timeMs)
-    if (
-      !alreadyPlayed &&
-      duel.status !== DuelStatus.COMPLETED &&
-      duel.status !== DuelStatus.DECLINED
-    ) {
+    if (!alreadyPlayed) {
       const now = new Date();
       if (isChallenger && !duel.challengerStartedAt) {
         await prisma.duel.updateMany({
-          where: { id: duel.id, challengerStartedAt: null },
+          where: { id: duel.id, status: DuelStatus.ACTIVE, challengerStartedAt: null },
           data: { challengerStartedAt: now },
         });
       } else if (!isChallenger && !duel.opponentStartedAt) {
         await prisma.duel.updateMany({
-          where: { id: duel.id, opponentStartedAt: null },
-          data: {
-            opponentStartedAt: now,
-            ...(duel.status === DuelStatus.PENDING ? { status: DuelStatus.ACTIVE } : {}),
-          },
+          where: { id: duel.id, status: DuelStatus.ACTIVE, opponentStartedAt: null },
+          data: { opponentStartedAt: now },
         });
       }
     }
@@ -145,6 +155,64 @@ export async function POST(
       return NextResponse.json({ error: "Você não participa deste duelo." }, { status: 403 });
     }
 
+    if (body?.action === "ACCEPT") {
+      if (!isOpponent) {
+        return NextResponse.json(
+          { error: "Apenas o desafiado pode aceitar o convite de X1." },
+          { status: 403 }
+        );
+      }
+      const accepted = await prisma.duel.updateMany({
+        where: {
+          id: duel.id,
+          opponentId: user.id,
+          status: DuelStatus.PENDING,
+        },
+        data: { status: DuelStatus.ACTIVE },
+      });
+      if (accepted.count !== 1) {
+        return NextResponse.json(
+          { error: "Este convite de X1 já foi aceito, recusado ou encerrado." },
+          { status: 409 }
+        );
+      }
+      await createNotification({
+        userId: duel.challengerId,
+        actorId: user.id,
+        type: "DUEL_INVITE",
+        title: `@${user.username} aceitou seu X1!`,
+        body: "A partida foi liberada — entre na Arena X1! Quem fizer mais pontos em menos tempo ganha.",
+        href: "/duels",
+      });
+      revalidatePath("/duels");
+      return NextResponse.json({ accepted: true, duelId: duel.id });
+    }
+
+    if (body?.action === "CANCEL") {
+      if (!isChallenger) {
+        return NextResponse.json(
+          { error: "Apenas quem enviou o convite pode cancelá-lo." },
+          { status: 403 }
+        );
+      }
+      const canceled = await prisma.duel.updateMany({
+        where: {
+          id: duel.id,
+          challengerId: user.id,
+          status: DuelStatus.PENDING,
+        },
+        data: { status: DuelStatus.DECLINED },
+      });
+      if (canceled.count !== 1) {
+        return NextResponse.json(
+          { error: "Este convite já foi aceito ou encerrado." },
+          { status: 409 }
+        );
+      }
+      revalidatePath("/duels");
+      return NextResponse.json({ canceled: true });
+    }
+
     if (body?.action === "DECLINE") {
       if (!isOpponent) {
         return NextResponse.json(
@@ -170,6 +238,13 @@ export async function POST(
       }
       revalidatePath("/duels");
       return NextResponse.json({ declined: true });
+    }
+
+    if (duel.status === DuelStatus.PENDING) {
+      return NextResponse.json(
+        { error: "Aguardando o desafiado aceitar o X1 antes de enviar respostas." },
+        { status: 409 }
+      );
     }
 
     if (duel.status === DuelStatus.DECLINED || duel.status === DuelStatus.COMPLETED) {
@@ -231,12 +306,12 @@ export async function POST(
     const since36h = new Date(now.getTime() - 36 * 60 * 60 * 1000);
 
     const outcome = await prisma.$transaction(async (tx) => {
-      // 1) Lock ATÔMICO da jogada deste participante (impede replay / cliques simultâneos)
+      // 1) Lock ATÔMICO da jogada deste participante (exige status ACTIVE — após aceite do desafiado!)
       const recorded = isChallenger
         ? await tx.duel.updateMany({
             where: {
               id: duel.id,
-              status: { in: [DuelStatus.PENDING, DuelStatus.ACTIVE] },
+              status: DuelStatus.ACTIVE,
               challengerDoneAt: null,
             },
             data: {
@@ -248,14 +323,13 @@ export async function POST(
         : await tx.duel.updateMany({
             where: {
               id: duel.id,
-              status: { in: [DuelStatus.PENDING, DuelStatus.ACTIVE] },
+              status: DuelStatus.ACTIVE,
               opponentDoneAt: null,
             },
             data: {
               opponentScore: score,
               opponentTimeMs: timeMs,
               opponentDoneAt: now,
-              status: DuelStatus.ACTIVE,
             },
           });
 

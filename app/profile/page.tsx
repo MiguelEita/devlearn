@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { parseEquippedDeskItems } from "@/lib/shop-catalog";
 import {
   buildActivityCalendar,
   computeUserAchievements,
@@ -220,6 +221,7 @@ async function ProfileContent() {
     avatarColor: user.avatarColor,
     avatarIcon: user.avatarIcon,
     equippedFrame: user.equippedFrame,
+    equippedDeskItems: parseEquippedDeskItems(user.equippedDeskItems),
     xp: user.xp,
     weeklyXp: user.weeklyXp,
     streak: user.streak,

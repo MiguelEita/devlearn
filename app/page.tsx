@@ -1,20 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import {
-  ArrowRight,
-  Award,
-  CheckCircle2,
-  Flame,
-  Gamepad2,
-  Terminal,
-  Trophy,
-} from "lucide-react";
+import { ArrowRight, Gamepad2, Terminal } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { isGoogleOAuthConfigured } from "@/lib/auth";
 import {
-  getCareerRank,
   getTicketsForTrack,
   resolveOfficeTrackSlug,
 } from "@/lib/office-tickets";
@@ -34,6 +25,7 @@ import { DailyQuestsCard } from "@/components/DailyQuestsCard";
 import { DailyBugCard } from "@/components/DailyBugCard";
 import { CareerBadge } from "@/components/CareerBadge";
 import { DailyGoalCard } from "@/components/DailyGoalCard";
+import { HomeDailyDrawer } from "@/components/HomeDailyDrawer";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { getTodayEarnedXp } from "@/lib/streak";
 import { parseEquippedDeskItems } from "@/lib/shop-catalog";
@@ -158,7 +150,6 @@ async function DashboardContent({
   const openTicketsCount = activeTrackRow
     ? Math.max(0, activeOfficeTickets.length - completedInActiveOffice)
     : 6;
-  const career = getCareerRank(ticketCompletions.length);
   const shirtHex = COLOR_HEX_MAP[user.avatarColor] ?? "#5CB88A";
   const deskItems = parseEquippedDeskItems(user.equippedDeskItems);
   const officialOnboardingTracks = rawTracks
@@ -187,65 +178,83 @@ async function DashboardContent({
     })),
   }));
 
-  const totalLessons = tracks.reduce(
-    (sum, t) => sum + t.modules.reduce((mSum, m) => mSum + m.lessons.length, 0),
-    0
-  );
-  const completedCount = completedLessonIds.size;
-  const overallPercent =
-    totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
   const userLevel = Math.floor(user.xp / 100) + 1;
+  const activeTrackData = user.activeTrackId
+    ? tracks.find((t) => t.id === user.activeTrackId) ?? null
+    : null;
+  const nextActiveLesson = activeTrackData
+    ? activeTrackData.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ?? null
+    : null;
+  const completedQuestsCount = dailyQuestsData.quests.filter((q) => q.completed).length;
 
   return (
-    <div className="space-y-8">
-      {/* Portal Ilustrativo 2D do Modo Escritório / Chamados */}
+    <div className="space-y-6">
+      {/* Hero Limpo & Focado: Próxima Lição + Escritório 2D */}
       <section className="overflow-hidden rounded-xl border border-line-active bg-[#141312]">
-        <div className="grid grid-cols-1 items-center gap-6 p-5 lg:grid-cols-12 sm:p-6">
+        <div className="grid grid-cols-1 items-center gap-5 p-5 lg:grid-cols-12 sm:p-6">
           <div className="space-y-3 lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-ember/40 bg-ember/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-ember">
-                <Gamepad2 className="h-3.5 w-3.5" />
-                MODO EMPRESA 2D
-              </span>
               <CareerBadge completedTickets={ticketCompletions.length} />
+              <span className="rounded-md border border-line-active bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+                Nível {userLevel}
+              </span>
               <span className="rounded-md border border-ochre/35 bg-ochre/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ochre">
-                {openTicketsCount} {openTicketsCount === 1 ? "chamado aberto" : "chamados abertos"}
+                {openTicketsCount} {openTicketsCount === 1 ? "chamado no escritório" : "chamados no escritório"}
               </span>
             </div>
 
-            <h2 className="text-2xl font-bold tracking-tight text-ink">
-              Resolva chamados reais na sua mesa e suba de cargo.
-            </h2>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              {nextActiveLesson
+                ? `Continue de onde parou, ${(user.name || user.username).split(" ")[0]}.`
+                : "Aprenda na prática e resolva chamados no Escritório 2D."}
+            </h1>
             <p className="text-sm leading-relaxed text-ink-muted">
-              No escritório da <strong className="text-ink">DevLearn Studio</strong>, seu Tech
-              Lead, PM e QA vêm pessoalmente até sua mesa pedir novas features, filtros, botões e
-              correções de bugs. Programe, teste ao vivo e ganhe até{" "}
-              <span className="font-mono font-semibold text-ochre">+180 XP</span> por entrega.
+              {nextActiveLesson ? (
+                <>
+                  Próxima lição de{" "}
+                  <strong className="text-ink">{activeTrackData?.title}</strong>:{" "}
+                  <span className="text-ember">{nextActiveLesson.title}</span>.
+                </>
+              ) : (
+                <>
+                  Estude sua trilha com 5 atividades práticas por lição e aplique tudo nos
+                  chamados reais da <strong className="text-ink">DevLearn Studio</strong>.
+                </>
+              )}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {nextActiveLesson ? (
+                <Link
+                  href={`/lesson/${nextActiveLesson.id}`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2.5 text-sm font-semibold text-[#100F0E] transition hover:bg-ember-hover"
+                >
+                  <span>Continuar Lição</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <a
+                  href="#trilhas"
+                  className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2.5 text-sm font-semibold text-[#100F0E] transition hover:bg-ember-hover"
+                >
+                  <span>Escolher Trilha</span>
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              )}
               <Link
                 href="/office"
-                className="inline-flex items-center gap-2 rounded-lg bg-ember px-4 py-2.5 text-sm font-semibold text-[#100F0E] transition hover:bg-ember-hover"
+                className="inline-flex items-center gap-2 rounded-lg border border-line-active bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-ember/60 hover:text-ember"
               >
-                <Gamepad2 className="h-4 w-4" />
-                <span>Abrir Modo Chamados</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/suggestions"
-                className="inline-flex items-center gap-2 rounded-lg border border-line-active bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-ochre/60 hover:text-ochre"
-              >
-                <span>Sugerir Nova Trilha</span>
-                <ArrowRight className="h-4 w-4" />
+                <Gamepad2 className="h-4 w-4 text-ember" />
+                <span>Abrir Escritório 2D</span>
               </Link>
             </div>
           </div>
 
-          {/* Mini-cena 2D pixel art animada na Home */}
+          {/* Mini-cena 2D pixel art personalizada na Home */}
           <Link
             href="/office"
-            className="group relative flex h-44 items-end justify-between overflow-hidden rounded-xl border border-line bg-[#100F0E] px-6 pb-3 transition hover:border-ember/60 lg:col-span-5"
+            className="group relative flex h-40 items-end justify-between overflow-hidden rounded-xl border border-line bg-[#100F0E] px-6 pb-3 transition hover:border-ember/60 lg:col-span-5"
           >
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 h-14 border-t border-line"
@@ -256,126 +265,71 @@ async function DashboardContent({
               }}
             />
 
-            <div className="absolute left-4 top-3 z-10 max-w-[230px] rounded-lg border border-line-active bg-surface px-3 py-2 font-mono text-[11px] leading-snug text-ink shadow-lg">
+            <div className="absolute left-4 top-3 z-10 max-w-[225px] rounded-lg border border-line-active bg-surface px-3 py-2 font-mono text-[11px] leading-snug text-ink shadow-lg">
               <span className="font-bold text-ember">Carla (PM):</span> &ldquo;Chegou chamado novo
               na sua mesa! Bora pro código?&rdquo;
             </div>
 
             <div className="relative z-10 animate-pixel-bob">
-              <PixelNpcSprite npcId="carla" stepFrame={1} facing="right" size={58} />
+              <PixelNpcSprite npcId="carla" stepFrame={1} facing="right" size={56} />
             </div>
             <div className="relative z-10">
-              <PixelPlayerDesk shirtColor={shirtHex} size={94} deskItems={deskItems} />
+              <PixelPlayerDesk shirtColor={shirtHex} size={92} deskItems={deskItems} />
             </div>
           </Link>
         </div>
       </section>
 
-      {/* Resumo de Progresso */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-line bg-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-              Nível &amp; Carreira
-            </span>
-            <Award className="h-4 w-4 text-ember" />
-          </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-ink">
-            Nível {userLevel}{" "}
-            <span className="text-xs font-mono font-semibold text-ember">• {career.role}</span>
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">
-            <span className="font-mono font-semibold text-ink">{user.xp} XP</span> totais •{" "}
-            <span className="font-mono text-sage">+{user.weeklyXp}</span> na semana
-          </p>
-        </div>
+      {/* Painel do Dia recolhível (evita poluição visual e mantém Meta, Missões e Bug do Dia a 1 clique!) */}
+      <HomeDailyDrawer
+        todayXp={todayXp}
+        dailyGoal={user.dailyXpGoal}
+        coins={user.coins}
+        completedQuests={completedQuestsCount}
+        totalQuests={dailyQuestsData.quests.length}
+        bugSolved={Boolean(todayBugAttempt)}
+      >
+        <DailyGoalCard
+          todayXp={todayXp}
+          initialGoal={user.dailyXpGoal}
+          coins={user.coins}
+          streakFreezes={user.streakFreezes}
+          pendingMistakesCount={pendingMistakesCount}
+        />
 
-        <div className="rounded-xl border border-line bg-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-              Trilhas &amp; Chamados
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-sage" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <DailyQuestsCard initialQuests={dailyQuestsData.quests} />
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-ink">
-            {completedCount}/{totalLessons}{" "}
-            <span className="text-sm font-normal text-ink-muted">
-              lições • {ticketCompletions.length} tickets entregues
-            </span>
-          </p>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
-            <div
-              className="h-full rounded-full bg-sage transition-all"
-              style={{ width: `${overallPercent}%` }}
+          <div className="lg:col-span-5">
+            <DailyBugCard
+              initialSummary={{
+                dateKey: todayKey,
+                title: todayBugChallenge.title,
+                category: todayBugChallenge.category,
+                difficulty: todayBugChallenge.difficulty,
+                xpReward: DAILY_CHALLENGE_XP,
+                alreadySolved: Boolean(todayBugAttempt),
+                wasCorrect: Boolean(todayBugAttempt?.correct),
+                totalParticipants: todayBugTotalParticipants,
+                topThree: todayBugTopThree.map((r, idx) => ({
+                  rank: idx + 1,
+                  userId: r.user.id,
+                  username: r.user.username,
+                  name: r.user.name,
+                  avatarUrl: r.user.avatarUrl,
+                  avatarColor: r.user.avatarColor,
+                  avatarIcon: r.user.avatarIcon,
+                  timeMs: r.timeMs,
+                  xpEarned: r.xpEarned,
+                })),
+              }}
             />
           </div>
         </div>
+      </HomeDailyDrawer>
 
-        <Link
-          href="/leaderboard"
-          className="group rounded-xl border border-line bg-surface p-5 transition hover:border-line-active hover:bg-elevated/60"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
-              Ofensiva &amp; Liga
-            </span>
-            <Trophy className="h-4 w-4 text-ochre" />
-          </div>
-          <p className="mt-2 flex items-center gap-2 text-2xl font-bold tracking-tight text-ink">
-            <Flame className="h-5 w-5 text-ochre" />
-            {user.streak}{" "}
-            <span className="text-sm font-normal text-ink-muted">
-              {user.streak === 1 ? "dia" : "dias"}
-            </span>
-          </p>
-          <p className="mt-1 text-xs text-ink-muted group-hover:text-ink">
-            Ver sua posição no ranking semanal →
-          </p>
-        </Link>
-      </div>
-
-      {/* Meta Diária + Atalhos (Loja Dev, Playground, Caderno de Erros) */}
-      <DailyGoalCard
-        todayXp={todayXp}
-        initialGoal={user.dailyXpGoal}
-        coins={user.coins}
-        streakFreezes={user.streakFreezes}
-        pendingMistakesCount={pendingMistakesCount}
-      />
-
-      {/* Missões Diárias + Bug do Dia (Desafio Global) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <DailyQuestsCard initialQuests={dailyQuestsData.quests} />
-        </div>
-        <div className="lg:col-span-5">
-          <DailyBugCard
-            initialSummary={{
-              dateKey: todayKey,
-              title: todayBugChallenge.title,
-              category: todayBugChallenge.category,
-              difficulty: todayBugChallenge.difficulty,
-              xpReward: DAILY_CHALLENGE_XP,
-              alreadySolved: Boolean(todayBugAttempt),
-              wasCorrect: Boolean(todayBugAttempt?.correct),
-              totalParticipants: todayBugTotalParticipants,
-              topThree: todayBugTopThree.map((r, idx) => ({
-                rank: idx + 1,
-                userId: r.user.id,
-                username: r.user.username,
-                name: r.user.name,
-                avatarUrl: r.user.avatarUrl,
-                avatarColor: r.user.avatarColor,
-                avatarIcon: r.user.avatarIcon,
-                timeMs: r.timeMs,
-                xpEarned: r.xpEarned,
-              })),
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Explorador de Trilhas */}
+      {/* Explorador de Trilhas (Focado na Trilha Ativa com Módulos Recolhíveis + Menu 3 Barrinhas) */}
       <div id="trilhas" className="scroll-mt-24">
       {tracks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line-active bg-surface p-10 text-center">

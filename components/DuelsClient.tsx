@@ -105,7 +105,8 @@ export function DuelsClient({
   const [selectedTrackSlug, setSelectedTrackSlug] = useState("all");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [createSuccess, setCreateSuccess] = useState<string | null>(null);
+  const [busyDuelId, setBusyDuelId] = useState<string | null>(null);
 
   // Estado da Arena X1 (Modal interativo de 5 questões cronometradas)
   const [playingDuelId, setPlayingDuelId] = useState<string | null>(null);
@@ -236,6 +237,7 @@ export function DuelsClient({
     }
     setCreating(true);
     setCreateError(null);
+    setCreateSuccess(null);
     try {
       const res = await fetch("/api/duels", {
         method: "POST",
@@ -250,8 +252,11 @@ export function DuelsClient({
         setCreateError(data.error || "Não foi possível criar o desafio X1.");
         return;
       }
+      const rival = opponents.find((o) => o.id === opponentId);
+      setCreateSuccess(
+        `Convite de X1 enviado para ${rival?.name || (rival ? `@${rival.username}` : "seu amigo")}! Assim que ele aceitar o X1, a partida libera para os dois jogarem.`
+      );
       router.refresh();
-      await openArena(data.duel.id);
     } catch {
       setCreateError("Erro de conexão ao criar X1.");
     } finally {
@@ -259,8 +264,29 @@ export function DuelsClient({
     }
   }
 
+  async function handleAccept(duelId: string) {
+    setBusyDuelId(duelId);
+    setCreateError(null);
+    try {
+      const res = await fetch(`/api/duels/${duelId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "ACCEPT" }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setCreateError(data.error || "Não foi possível aceitar este X1.");
+        return;
+      }
+      router.refresh();
+      await openArena(duelId);
+    } finally {
+      setBusyDuelId(null);
+    }
+  }
+
   async function handleDecline(duelId: string) {
-    setDecliningId(duelId);
+    setBusyDuelId(duelId);
     try {
       const res = await fetch(`/api/duels/${duelId}`, {
         method: "POST",
@@ -269,7 +295,21 @@ export function DuelsClient({
       });
       if (res.ok) router.refresh();
     } finally {
-      setDecliningId(null);
+      setBusyDuelId(null);
+    }
+  }
+
+  async function handleCancelInvite(duelId: string) {
+    setBusyDuelId(duelId);
+    try {
+      const res = await fetch(`/api/duels/${duelId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL" }),
+      });
+      if (res.ok) router.refresh();
+    } finally {
+      setBusyDuelId(null);
     }
   }
 
@@ -331,17 +371,27 @@ export function DuelsClient({
     }
   }
 
-  // Separa os duelos por estado para o usuário atual
+  // Separa os duelos por estado claro:
+  // 1) Convites recebidos que VOCÊ precisa aceitar ou recusar
+  const incomingInvites = duels.filter(
+    (d) => d.status === "PENDING" && d.opponent.id === currentUserId
+  );
+
+  // 2) Partidas já aceitas (ACTIVE) onde é a sua vez de jogar
   const myTurnDuels = duels.filter((d) => {
-    if (d.status === "COMPLETED" || d.status === "DECLINED") return false;
+    if (d.status !== "ACTIVE") return false;
     const amChallenger = d.challenger.id === currentUserId;
     return amChallenger ? !d.challengerDone : !d.opponentDone;
   });
 
+  // 3) Aguardando resposta (convites enviados por você ainda PENDING OU partidas ACTIVE onde você já jogou)
   const waitingDuels = duels.filter((d) => {
-    if (d.status === "COMPLETED" || d.status === "DECLINED") return false;
-    const amChallenger = d.challenger.id === currentUserId;
-    return amChallenger ? d.challengerDone && !d.opponentDone : d.opponentDone && !d.challengerDone;
+    if (d.status === "PENDING" && d.challenger.id === currentUserId) return true;
+    if (d.status === "ACTIVE") {
+      const amChallenger = d.challenger.id === currentUserId;
+      return amChallenger ? d.challengerDone && !d.opponentDone : d.opponentDone && !d.challengerDone;
+    }
+    return false;
   });
 
   const finishedDuels = duels.filter(
@@ -367,9 +417,11 @@ export function DuelsClient({
             </div>
             <h2 className="text-xl font-bold text-ink">Desafiar um Amigo no X1</h2>
             <p className="max-w-2xl text-xs leading-relaxed text-ink-muted">
-              Você e seu adversário respondem as <strong className="text-ink">mesmas 5 questões</strong>.
-              Quem acertar mais vence (empate desempata no tempo!). Vitória vale{" "}
-              <span className="font-mono font-bold text-sage">+50 XP</span> e jogar não gasta vidas!
+              Envie o convite para um amigo. Assim que ele <strong className="text-ink">aceitar o X1</strong>,
+              os dois respondem as <strong className="text-ink">mesmas 5 questões cronometradas</strong>:{" "}
+              <strong className="text-ochre">quem fizer mais pontos em menos tempo ganha</strong>{" "}
+              <span className="font-mono font-bold text-sage">+50 XP</span> e{" "}
+              <span className="font-mono font-bold text-ochre">+30 DevCoins</span> (sem gastar vidas)!
             </p>
           </div>
 
@@ -441,10 +493,16 @@ export function DuelsClient({
                 ) : (
                   <Swords className="h-4 w-4" />
                 )}
-                <span>Enviar X1 e Jogar</span>
+                <span>Enviar Convite X1</span>
               </button>
             </div>
           </div>
+        )}
+
+        {createSuccess && (
+          <p className="mt-3 rounded-lg border border-sage/40 bg-sage/10 px-3.5 py-2 text-xs font-medium text-sage">
+            {createSuccess}
+          </p>
         )}
 
         {createError && (
@@ -452,12 +510,84 @@ export function DuelsClient({
         )}
       </section>
 
-      {/* Sua Vez de Jogar / Desafios Recebidos */}
+      {/* Convites Recebidos — Desafiado precisa Aceitar ou Recusar */}
+      {incomingInvites.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ochre">
+            <Swords className="h-4 w-4" />
+            <span>Convites de X1 para Você ({incomingInvites.length})</span>
+          </h3>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {incomingInvites.map((d) => {
+              const rival = d.challenger;
+              return (
+                <div
+                  key={d.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-ochre/50 bg-[#1B1711] p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <Link
+                      href={`/u/${rival.username}`}
+                      className="group flex min-w-0 items-center gap-2.5"
+                    >
+                      <UserAvatar
+                        name={rival.name}
+                        username={rival.username}
+                        avatarUrl={rival.avatarUrl}
+                        avatarColor={rival.avatarColor}
+                        avatarIcon={rival.avatarIcon}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-ink group-hover:text-ochre">
+                          {rival.name || rival.username} te desafiou!
+                        </p>
+                        <p className="font-mono text-[11px] text-ink-muted">
+                          @{rival.username} • {TRACK_LABELS[d.trackSlug] ?? "Misto"} • 5 questões
+                        </p>
+                      </div>
+                    </Link>
+                    <span className="shrink-0 rounded border border-ochre/40 bg-ochre/10 px-2 py-0.5 font-mono text-[11px] font-bold text-ochre">
+                      +{d.xpStake} XP
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={busyDuelId === d.id}
+                      onClick={() => handleDecline(d.id)}
+                      className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted hover:border-ember/40 hover:text-ember disabled:opacity-50"
+                    >
+                      {busyDuelId === d.id ? "..." : "Recusar"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyDuelId === d.id}
+                      onClick={() => handleAccept(d.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-sage px-4 py-1.5 text-xs font-bold text-[#100F0E] hover:brightness-110 disabled:opacity-50"
+                    >
+                      {busyDuelId === d.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>Aceitar X1 e Jogar</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Partidas Aceitas — Sua Vez de Jogar */}
       {myTurnDuels.length > 0 && (
         <section className="space-y-3">
           <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ember">
             <Swords className="h-4 w-4" />
-            <span>Sua Vez de Jogar ({myTurnDuels.length})</span>
+            <span>X1 Aceito — Sua Vez de Jogar ({myTurnDuels.length})</span>
           </h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {myTurnDuels.map((d) => {
@@ -496,23 +626,13 @@ export function DuelsClient({
                   </div>
 
                   <div className="flex items-center justify-end gap-2">
-                    {!amChallenger && d.status === "PENDING" && (
-                      <button
-                        type="button"
-                        disabled={decliningId === d.id}
-                        onClick={() => handleDecline(d.id)}
-                        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted hover:border-ember/40 hover:text-ember"
-                      >
-                        {decliningId === d.id ? "..." : "Recusar"}
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => openArena(d.id)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-ember px-4 py-1.5 text-xs font-bold text-[#100F0E] hover:bg-ember-hover"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>{amChallenger ? "Jogar minha rodada" : "Aceitar e Jogar X1"}</span>
+                      <span>Jogar Minha Rodada</span>
                     </button>
                   </div>
                 </div>
@@ -522,11 +642,11 @@ export function DuelsClient({
         </section>
       )}
 
-      {/* Aguardando Adversário */}
+      {/* Aguardando Adversário (Convite pendente OU você já jogou) */}
       {waitingDuels.length > 0 && (
         <section className="space-y-3">
-          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ochre">
-            <Clock className="h-4 w-4" />
+          <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <Clock className="h-4 w-4 text-ochre" />
             <span>Aguardando Adversário ({waitingDuels.length})</span>
           </h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -535,6 +655,7 @@ export function DuelsClient({
               const rival = amChallenger ? d.opponent : d.challenger;
               const myScore = amChallenger ? d.challengerScore : d.opponentScore;
               const myTime = amChallenger ? d.challengerTimeMs : d.opponentTimeMs;
+              const isWaitingAccept = d.status === "PENDING";
               return (
                 <div
                   key={d.id}
@@ -554,14 +675,26 @@ export function DuelsClient({
                         vs {rival.name || rival.username}
                       </p>
                       <p className="font-mono text-[11px] text-ink-muted">
-                        Seu placar: {myScore}/5 ({formatSeconds(myTime)}) •{" "}
-                        {TRACK_LABELS[d.trackSlug] ?? "Misto"}
+                        {isWaitingAccept
+                          ? `Convite enviado • ${TRACK_LABELS[d.trackSlug] ?? "Misto"}`
+                          : `Seu placar: ${myScore}/5 (${formatSeconds(myTime)}) • ${TRACK_LABELS[d.trackSlug] ?? "Misto"}`}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded border border-ochre/35 bg-ochre/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-ochre">
-                    Aguardando...
-                  </span>
+                  {isWaitingAccept && amChallenger ? (
+                    <button
+                      type="button"
+                      disabled={busyDuelId === d.id}
+                      onClick={() => handleCancelInvite(d.id)}
+                      className="shrink-0 rounded-lg border border-line bg-canvas px-2.5 py-1 font-mono text-[10px] font-semibold text-ink-muted transition hover:border-ember/50 hover:text-ember disabled:opacity-50"
+                    >
+                      {busyDuelId === d.id ? "..." : "Cancelar"}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded border border-ochre/35 bg-ochre/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-ochre">
+                      Aguardando jogada...
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -637,6 +770,11 @@ export function DuelsClient({
                       </p>
                       <p className="font-mono text-[11px] text-ink-subtle">
                         Tema: {TRACK_LABELS[d.trackSlug] ?? "Misto"}
+                        {!isDeclined && !isDraw && myScore === rivalScore && (
+                          <span className="ml-2 rounded bg-ochre/15 px-1.5 py-0.5 text-[10px] font-semibold text-ochre">
+                            Decidido no tempo!
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
