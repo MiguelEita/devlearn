@@ -21,7 +21,11 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import type { PublicLessonActivity, PublicLessonContent } from "@/lib/lesson-content";
+import {
+  getShuffledOptionOrder,
+  type PublicLessonActivity,
+  type PublicLessonContent,
+} from "@/lib/lesson-content";
 import { handleCodeEditorKeyDown } from "@/lib/code-editor-utils";
 import { CodeBlock } from "@/components/CodeBlock";
 import { PracticeLifeModal } from "@/components/PracticeLifeModal";
@@ -37,6 +41,7 @@ interface LessonInteractiveProps {
     alreadyCompleted: boolean;
   };
   content: PublicLessonContent;
+  initialShuffleSeed: number;
   initialUser: {
     xp: number;
     streak: number;
@@ -69,6 +74,7 @@ type StoredAnswer = {
 export function LessonInteractive({
   lesson,
   content,
+  initialShuffleSeed,
   initialUser,
   nextLesson,
 }: LessonInteractiveProps) {
@@ -80,7 +86,17 @@ export function LessonInteractive({
 
   const totalActivities = activities.length;
   const [activityIdx, setActivityIdx] = useState(0);
+  const [attemptCounter, setAttemptCounter] = useState(0);
   const currentActivity = activities[activityIdx] ?? activities[0];
+
+  // Ordem aleatória das alternativas A/B/C/D por atividade e re-embaralhada a cada nova tentativa!
+  const shuffledOptionOrder =
+    currentActivity.type === "code-input"
+      ? []
+      : getShuffledOptionOrder(
+          currentActivity.options.length,
+          initialShuffleSeed + activityIdx * 7919 + attemptCounter * 104729
+        );
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [codeAnswer, setCodeAnswer] = useState<string>(
@@ -289,11 +305,16 @@ export function LessonInteractive({
           });
         }
       } else {
+        // Re-embaralha as alternativas e limpa a seleção para que a próxima tentativa mude as letras!
+        if (currentActivity.type !== "code-input") {
+          setSelectedIndex(null);
+          setAttemptCounter((c) => c + 1);
+        }
         setFeedback({
           type: "error",
           message:
             data.explanation ||
-            "Resposta incorreta (-1 vida). Revise a teoria acima e tente novamente!",
+            "Resposta incorreta (-1 vida). As alternativas foram embaralhadas — revise a teoria e tente novamente!",
         });
         router.refresh();
       }
@@ -597,8 +618,9 @@ export function LessonInteractive({
             )}
 
             <div className="grid grid-cols-1 gap-2.5">
-              {currentActivity.options.map((option, idx) => {
-                const isSelected = selectedIndex === idx;
+              {shuffledOptionOrder.map((originalIdx, displayIdx) => {
+                const option = currentActivity.options[originalIdx];
+                const isSelected = selectedIndex === originalIdx;
                 const isSuccessSelected =
                   isSelected && feedback?.type === "success";
                 const isErrorSelected = isSelected && feedback?.type === "error";
@@ -615,11 +637,11 @@ export function LessonInteractive({
 
                 return (
                   <button
-                    key={idx}
+                    key={`${originalIdx}-${displayIdx}`}
                     type="button"
                     disabled={isBlocked || submitting || stepSolved}
                     onClick={() => {
-                      setSelectedIndex(idx);
+                      setSelectedIndex(originalIdx);
                       if (feedback?.type === "error") setFeedback(null);
                     }}
                     className={`group flex w-full items-center gap-3.5 rounded-xl border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${optionClasses}`}
@@ -635,7 +657,7 @@ export function LessonInteractive({
                               : "border-line bg-surface text-ink-subtle group-hover:text-ink"
                       }`}
                     >
-                      {OPTION_LETTERS[idx] ?? idx + 1}
+                      {OPTION_LETTERS[displayIdx] ?? displayIdx + 1}
                     </span>
                     <span className="font-mono text-xs leading-relaxed sm:text-sm">
                       {option}

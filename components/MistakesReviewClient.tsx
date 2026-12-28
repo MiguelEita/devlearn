@@ -15,7 +15,10 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import type { PublicLessonChallenge } from "@/lib/lesson-content";
+import {
+  getShuffledOptionOrder,
+  type PublicLessonChallenge,
+} from "@/lib/lesson-content";
 import { CodeBlock } from "@/components/CodeBlock";
 
 export interface MistakeReviewItem {
@@ -37,6 +40,7 @@ export function MistakesReviewClient({
 }) {
   const router = useRouter();
   const [queue, setQueue] = useState<MistakeReviewItem[]>(initialMistakes);
+  const [attemptCounter, setAttemptCounter] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -82,6 +86,9 @@ export function MistakesReviewClient({
       });
       if (data.correct) {
         router.refresh();
+      } else {
+        setSelectedIndex(null);
+        setAttemptCounter((c) => c + 1);
       }
     } catch {
       setError("Erro de conexão ao validar revisão.");
@@ -187,18 +194,24 @@ export function MistakesReviewClient({
           )}
 
           <div className="space-y-2">
-            {active.challenge.options.map((opt, idx) => {
-              const isSelected = selectedIndex === idx;
+            {getShuffledOptionOrder(
+              active.challenge.options.length,
+              active.lessonId.split("").reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7) +
+                active.wrongCount * 997 +
+                attemptCounter * 104729
+            ).map((originalIdx, displayIdx) => {
+              const opt = active.challenge.options[originalIdx];
+              const isSelected = selectedIndex === originalIdx;
               const isWin = result?.correct && isSelected;
               const isMiss = result && !result.correct && isSelected;
 
               return (
                 <button
-                  key={idx}
+                  key={`${originalIdx}-${displayIdx}`}
                   type="button"
                   disabled={submitting || Boolean(result?.correct)}
                   onClick={() => {
-                    setSelectedIndex(idx);
+                    setSelectedIndex(originalIdx);
                     if (result && !result.correct) setResult(null);
                   }}
                   className={`flex w-full items-start gap-3 rounded-lg border p-3.5 text-left text-xs transition ${
@@ -222,7 +235,7 @@ export function MistakesReviewClient({
                             : "bg-elevated text-ink-subtle"
                     }`}
                   >
-                    {LETTERS[idx] ?? idx + 1}
+                    {LETTERS[displayIdx] ?? displayIdx + 1}
                   </span>
                   <span className="pt-0.5 leading-relaxed">{opt}</span>
                 </button>

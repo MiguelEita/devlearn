@@ -12,7 +12,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import type { PublicLessonChallenge } from "@/lib/lesson-content";
+import {
+  getShuffledOptionOrder,
+  type PublicLessonChallenge,
+} from "@/lib/lesson-content";
 import { CodeBlock } from "@/components/CodeBlock";
 
 interface PracticeLifeModalProps {
@@ -53,6 +56,7 @@ export function PracticeLifeModal({
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [question, setQuestion] = useState<PracticeQuestionPayload | null>(null);
+  const [shuffleSeed, setShuffleSeed] = useState(1);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [result, setResult] = useState<{
     correct: boolean;
@@ -108,6 +112,7 @@ export function PracticeLifeModal({
     setSubmitError(null);
     setResult(null);
     setSelectedIndex(null);
+    setShuffleSeed(Math.floor(Math.random() * 1_000_000) + 1);
     try {
       const res = await fetch("/api/lives/practice", { cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as PracticeQuestionPayload;
@@ -325,18 +330,22 @@ export function PracticeLifeModal({
                 )}
 
                 <div className="space-y-2">
-                  {question.challenge.options.map((opt, idx) => {
-                    const isSelected = selectedIndex === idx;
+                  {getShuffledOptionOrder(
+                    question.challenge.options.length,
+                    shuffleSeed
+                  ).map((originalIdx, displayIdx) => {
+                    const opt = question.challenge!.options[originalIdx];
+                    const isSelected = selectedIndex === originalIdx;
                     const isWin = result?.correct && isSelected;
                     const isMiss = result && !result.correct && isSelected;
 
                     return (
                       <button
-                        key={idx}
+                        key={`${originalIdx}-${displayIdx}`}
                         type="button"
                         disabled={submitting || Boolean(result?.correct)}
                         onClick={() => {
-                          setSelectedIndex(idx);
+                          setSelectedIndex(originalIdx);
                           if (result && !result.correct) setResult(null);
                           if (submitError) setSubmitError(null);
                         }}
@@ -361,7 +370,7 @@ export function PracticeLifeModal({
                                   : "bg-elevated text-ink-subtle"
                           }`}
                         >
-                          {OPTION_LETTERS[idx] ?? idx + 1}
+                          {OPTION_LETTERS[displayIdx] ?? displayIdx + 1}
                         </span>
                         <span className="pt-0.5 leading-relaxed">{opt}</span>
                       </button>

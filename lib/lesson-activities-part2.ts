@@ -21,7 +21,6 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma tag de título principal `<h1>` contendo o texto `DevLearn`.",
       language: "html",
-      placeholder: "<h1>DevLearn</h1>",
       hint: "Abra com <h1> e feche com </h1>.",
       acceptedAnswers: ["<h1>DevLearn</h1>"],
       requiredPatterns: ["<h1\\s*>\\s*DevLearn\\s*</h1>"],
@@ -74,7 +73,6 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a declaração CSS que faz `width` incluir `padding` e `border` (valor `border-box`).",
       language: "css",
-      placeholder: "box-sizing: border-box;",
       hint: "Use a propriedade box-sizing com valor border-box.",
       acceptedAnswers: ["box-sizing: border-box", "box-sizing: border-box;"],
       requiredPatterns: ["box-sizing\\s*:\\s*border-box"],
@@ -104,8 +102,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma declaração CSS definindo `padding` de `16px` em todos os lados.",
       language: "css",
-      placeholder: "padding: 16px;",
-      hint: "padding: 16px;",
+      hint: "Escreva o nome da propriedade de espaçamento interno, dois-pontos e a medida em pixels.",
       acceptedAnswers: ["padding: 16px", "padding: 16px;"],
       requiredPatterns: ["padding\\s*:\\s*16px"],
       caseInsensitive: true,
@@ -130,9 +127,8 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "web-3-3",
       type: "code-input",
       prompt:
-        "Escreva um seletor CSS de **classe** para estilizar todos os elementos com `class=\"card\"` (ex.: `.card { ... }` ou apenas `.card`).",
+        "Escreva o seletor CSS de **classe** usado para estilizar todos os elementos com `class=\"card\"`.",
       language: "css",
-      placeholder: ".card",
       hint: "Classes no CSS sempre começam com ponto (.).",
       acceptedAnswers: [".card", ".card {}"],
       requiredPatterns: ["\\.card\\b"],
@@ -160,10 +156,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "web-3-5",
       type: "code-input",
       prompt:
-        "Escreva uma regra CSS que muda a cor do texto da classe `.alerta` para `red` (ex.: `.alerta { color: red; }`).",
+        "Escreva uma regra CSS completa que muda a cor do texto (`color`) da classe `.alerta` para `red`.",
       language: "css",
-      placeholder: ".alerta { color: red; }",
-      hint: "Use .alerta { color: red; }",
+      hint: "Escreva o seletor de classe seguido de chaves contendo a propriedade color e o valor red.",
       acceptedAnswers: [".alerta { color: red; }", ".alerta { color: red }"],
       requiredPatterns: ["\\.alerta\\s*\\{\\s*color\\s*:\\s*red\\s*;?\\s*\\}"],
       caseInsensitive: true,
@@ -190,8 +185,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a declaração CSS que ativa o Flexbox em um elemento container.",
       language: "css",
-      placeholder: "display: flex;",
-      hint: "Use display: flex;",
+      hint: "Defina a propriedade display com o valor que ativa o layout flexível.",
       acceptedAnswers: ["display: flex", "display: flex;"],
       requiredPatterns: ["display\\s*:\\s*flex"],
       caseInsensitive: true,
@@ -215,8 +209,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a declaração CSS para centralizar os itens no eixo transversal usando `align-items`.",
       language: "css",
-      placeholder: "align-items: center;",
-      hint: "Use align-items: center;",
+      hint: "Escreva a propriedade de alinhamento transversal seguida de dois-pontos e o valor de centralização.",
       acceptedAnswers: ["align-items: center", "align-items: center;"],
       requiredPatterns: ["align-items\\s*:\\s*center"],
       caseInsensitive: true,
@@ -248,8 +241,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a declaração CSS que ativa o CSS Grid em um container.",
       language: "css",
-      placeholder: "display: grid;",
-      hint: "Use display: grid;",
+      hint: "Defina a propriedade display com o valor que ativa o layout em grade 2D.",
       acceptedAnswers: ["display: grid", "display: grid;"],
       requiredPatterns: ["display\\s*:\\s*grid"],
       caseInsensitive: true,
@@ -273,8 +265,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Defina 3 colunas iguais usando `grid-template-columns` com `repeat(3, 1fr)` (ou `1fr 1fr 1fr`).",
       language: "css",
-      placeholder: "grid-template-columns: repeat(3, 1fr);",
-      hint: "Use grid-template-columns: repeat(3, 1fr);",
+      hint: "Use a propriedade grid-template-columns com a função repeat() para 3 colunas de 1 fração cada.",
       acceptedAnswers: [
         "grid-template-columns: repeat(3, 1fr)",
         "grid-template-columns: 1fr 1fr 1fr",
@@ -309,8 +300,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva o cabeçalho de uma media query CSS para telas com largura mínima de `768px`.",
       language: "css",
-      placeholder: "@media (min-width: 768px)",
-      hint: "Use @media (min-width: 768px)",
+      hint: "Comece com @media e coloque a regra de largura mínima (min-width) de 768px entre parênteses.",
       acceptedAnswers: [
         "@media (min-width: 768px)",
         "@media (min-width: 768px) {",
@@ -341,10 +331,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "web-6-5",
       type: "code-input",
       prompt:
-        "Escreva a declaração CSS que impede uma imagem de vazar da largura do container (`max-width: 100%`).",
+        "Escreva a declaração CSS que impede uma imagem de ultrapassar `100%` da largura máxima (`max-width`) do container.",
       language: "css",
-      placeholder: "max-width: 100%;",
-      hint: "Use max-width: 100%;",
+      hint: "Escreva a propriedade de largura máxima seguida de dois-pontos e o valor percentual total.",
       acceptedAnswers: ["max-width: 100%", "max-width: 100%;"],
       requiredPatterns: ["max-width\\s*:\\s*100%"],
       caseInsensitive: true,
@@ -374,8 +363,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando Git para enviar TODOS os arquivos alterados da pasta atual para a Staging Area.",
       language: "bash",
-      placeholder: "git add .",
-      hint: "Use git add . (ou git add -A).",
+      hint: "Comece com git add seguido do atalho de ponto (.) ou flag -A para incluir tudo.",
       acceptedAnswers: ["git add .", "git add -A", "git add --all"],
       requiredPatterns: ["^git\\s+add\\s+(?:\\.|-A|--all)$"],
       sampleSolution: "git add .",
@@ -404,7 +392,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
         "Digite o comando Git para criar um commit com a mensagem `\"feat: inicio\"`.",
       language: "bash",
       placeholder: 'git commit -m "feat: inicio"',
-      hint: 'Use git commit -m "feat: inicio"',
+      hint: "Use git commit com a flag -m e coloque a mensagem exata entre aspas.",
       acceptedAnswers: ['git commit -m "feat: inicio"', "git commit -m 'feat: inicio'"],
       requiredPatterns: ["^git\\s+commit\\s+-m\\s+['\"]feat:\\s*in[ií]cio['\"]$"],
       caseInsensitive: true,
@@ -436,8 +424,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando Git para criar E já trocar para uma nova branch chamada `feat/login`.",
       language: "bash",
-      placeholder: "git checkout -b feat/login",
-      hint: "Use git checkout -b feat/login ou git switch -c feat/login.",
+      hint: "Combine git checkout -b (ou o moderno git switch -c) com o nome da nova branch.",
       acceptedAnswers: ["git checkout -b feat/login", "git switch -c feat/login"],
       requiredPatterns: ["^git\\s+(?:checkout\\s+-b|switch\\s+-c)\\s+feat/login$"],
       sampleSolution: "git checkout -b feat/login",
@@ -460,7 +447,6 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Estando na branch `main`, digite o comando para trazer (mesclar) os commits da branch `feat/login` para a `main`.",
       language: "bash",
-      placeholder: "git merge feat/login",
       hint: "Use git merge seguido do nome da branch.",
       acceptedAnswers: ["git merge feat/login"],
       requiredPatterns: ["^git\\s+merge\\s+feat/login$"],
@@ -487,8 +473,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando Git para ver o histórico de commits de forma resumida (1 commit por linha usando `--oneline`).",
       language: "bash",
-      placeholder: "git log --oneline",
-      hint: "Use git log --oneline",
+      hint: "Use o comando de histórico git log combinado com a flag de uma linha por commit.",
       acceptedAnswers: ["git log --oneline"],
       requiredPatterns: ["^git\\s+log\\s+--oneline\\b"],
       sampleSolution: "git log --oneline",
@@ -514,10 +499,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "git-3-5",
       type: "code-input",
       prompt:
-        "Digite o comando para comparar o que já está na Staging Area (`git diff --staged`).",
+        "Digite o comando Git para ver as diferenças (diff) dos arquivos que já foram adicionados à Staging Area.",
       language: "bash",
-      placeholder: "git diff --staged",
-      hint: "Use git diff --staged ou git diff --cached.",
+      hint: "Use git diff acompanhado da flag --staged (ou --cached).",
       acceptedAnswers: ["git diff --staged", "git diff --cached"],
       requiredPatterns: ["^git\\s+diff\\s+(?:--staged|--cached)$"],
       sampleSolution: "git diff --staged",
@@ -548,8 +532,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando Git para enviar os commits locais da branch `main` para o remoto `origin`.",
       language: "bash",
-      placeholder: "git push origin main",
-      hint: "Use git push origin main (ou git push -u origin main).",
+      hint: "Use git push informando o remoto (origin) e o nome da branch principal.",
       acceptedAnswers: ["git push origin main", "git push -u origin main", "git push"],
       requiredPatterns: ["^git\\s+push(?:\\s+-u)?(?:\\s+origin\\s+main)?$"],
       sampleSolution: "git push origin main",
@@ -572,8 +555,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando para baixar e integrar as novidades da `main` do `origin` na sua máquina.",
       language: "bash",
-      placeholder: "git pull origin main",
-      hint: "Use git pull origin main (ou git pull).",
+      hint: "Use git pull informando o remoto (origin) e a branch principal.",
       acceptedAnswers: ["git pull origin main", "git pull"],
       requiredPatterns: ["^git\\s+pull(?:\\s+origin\\s+main)?$"],
       sampleSolution: "git pull origin main",
@@ -602,10 +584,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "git-5-3",
       type: "code-input",
       prompt:
-        "Se um merge deu conflito e você quer cancelar tudo e voltar ao estado anterior, qual comando você roda? (`git merge --abort`)",
+        "Se um merge deu conflito e você quer cancelar tudo e voltar ao estado anterior, qual comando Git você executa?",
       language: "bash",
-      placeholder: "git merge --abort",
-      hint: "Use git merge --abort",
+      hint: "Use git merge acompanhado da flag de cancelamento (--abort).",
       acceptedAnswers: ["git merge --abort"],
       requiredPatterns: ["^git\\s+merge\\s+--abort$"],
       sampleSolution: "git merge --abort",
@@ -633,8 +614,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Após resolver o conflito no arquivo `index.js`, digite o comando para marcá-lo como resolvido na Staging Area.",
       language: "bash",
-      placeholder: "git add index.js",
-      hint: "Use git add index.js",
+      hint: "Adicione o arquivo resolvido à Staging Area usando git add seguido do nome do arquivo.",
       acceptedAnswers: ["git add index.js", "git add ."],
       requiredPatterns: ["^git\\s+add\\s+(?:index\\.js|\\.)$"],
       sampleSolution: "git add index.js",
@@ -665,8 +645,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Digite o comando seguro para desfazer o último commit (`HEAD`) criando um novo commit reverso.",
       language: "bash",
-      placeholder: "git revert HEAD",
-      hint: "Use git revert HEAD",
+      hint: "Use o comando que cria um commit reverso (git revert) apontando para o commit atual (HEAD).",
       acceptedAnswers: ["git revert HEAD"],
       requiredPatterns: ["^git\\s+revert\\s+HEAD$"],
       sampleSolution: "git revert HEAD",
@@ -692,10 +671,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "git-6-5",
       type: "code-input",
       prompt:
-        "Digite o comando para desfazer o último commit local mantendo as alterações na Staging Area (`git reset --soft HEAD~1`).",
+        "Digite o comando Git para desfazer apenas o último commit local (`HEAD~1`) de forma suave (`--soft`), mantendo as alterações na Staging Area.",
       language: "bash",
-      placeholder: "git reset --soft HEAD~1",
-      hint: "Use git reset --soft HEAD~1",
+      hint: "Use git reset com a flag --soft apontando para o commit anterior ao atual (HEAD~1).",
       acceptedAnswers: ["git reset --soft HEAD~1", "git reset --soft HEAD^"],
       requiredPatterns: ["^git\\s+reset\\s+--soft\\s+HEAD(?:~1|\\^)$"],
       sampleSolution: "git reset --soft HEAD~1",
@@ -724,8 +702,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma query SQL para selecionar as colunas `nome` e `xp` da tabela `users`.",
       language: "sql",
-      placeholder: "SELECT nome, xp FROM users;",
-      hint: "Use SELECT nome, xp FROM users",
+      hint: "Comece com SELECT, liste as duas colunas separadas por vírgula e indique a tabela com FROM.",
       acceptedAnswers: ["SELECT nome, xp FROM users", "SELECT nome, xp FROM users;"],
       requiredPatterns: ["^SELECT\\s+nome\\s*,\\s*xp\\s+FROM\\s+users\\s*;?$"],
       caseInsensitive: true,
@@ -754,7 +731,6 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma query SQL que busca `nome` da tabela `users` onde `xp > 100` ordenado por `xp DESC`.",
       language: "sql",
-      placeholder: "SELECT nome FROM users WHERE xp > 100 ORDER BY xp DESC;",
       hint: "Combine SELECT, FROM, WHERE xp > 100 e ORDER BY xp DESC.",
       acceptedAnswers: [
         "SELECT nome FROM users WHERE xp > 100 ORDER BY xp DESC",
@@ -785,8 +761,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma query SQL que conta o total de registros na tabela `users` usando `COUNT(*)`.",
       language: "sql",
-      placeholder: "SELECT COUNT(*) FROM users;",
-      hint: "Use SELECT COUNT(*) FROM users;",
+      hint: "Use SELECT com a função de contagem universal COUNT(*) seguida de FROM e o nome da tabela.",
       acceptedAnswers: ["SELECT COUNT(*) FROM users", "SELECT COUNT(*) FROM users;"],
       requiredPatterns: ["SELECT\\s+COUNT\\s*\\(\\s*\\*\\s*\\)(?:\\s+AS\\s+\\w+)?\\s+FROM\\s+users"],
       caseInsensitive: true,
@@ -810,8 +785,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma query que soma a coluna `valor` da tabela `pedidos` usando `SUM(valor)`.",
       language: "sql",
-      placeholder: "SELECT SUM(valor) FROM pedidos;",
-      hint: "Use SELECT SUM(valor) FROM pedidos;",
+      hint: "Use SELECT com a função de soma passando a coluna valor e informe a tabela com FROM.",
       acceptedAnswers: ["SELECT SUM(valor) FROM pedidos", "SELECT SUM(valor) FROM pedidos;"],
       requiredPatterns: ["SELECT\\s+SUM\\s*\\(\\s*valor\\s*\\)(?:\\s+AS\\s+\\w+)?\\s+FROM\\s+pedidos"],
       caseInsensitive: true,
@@ -841,10 +815,9 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "sql-3-3",
       type: "code-input",
       prompt:
-        "Escreva a definição de coluna SQL para um `id` do tipo `INT` como chave primária (`id INT PRIMARY KEY`).",
+        "Escreva a definição de coluna SQL para um `id` do tipo `INT` configurado como chave primária.",
       language: "sql",
-      placeholder: "id INT PRIMARY KEY",
-      hint: "Use id INT PRIMARY KEY (ou id SERIAL PRIMARY KEY).",
+      hint: "Escreva o nome da coluna, o tipo inteiro (INT) e as duas palavras da restrição de chave primária.",
       acceptedAnswers: [
         "id INT PRIMARY KEY",
         "id INTEGER PRIMARY KEY",
@@ -875,9 +848,8 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "sql-3-5",
       type: "code-input",
       prompt:
-        "Escreva a restrição SQL para impedir que uma coluna `email` aceite valores repetidos (`email TEXT UNIQUE`).",
+        "Escreva a definição de coluna SQL para `email` do tipo `TEXT` com restrição para impedir valores repetidos.",
       language: "sql",
-      placeholder: "email TEXT UNIQUE",
       hint: "Adicione a constraint UNIQUE na definição da coluna email.",
       acceptedAnswers: [
         "email TEXT UNIQUE",
@@ -910,8 +882,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Complete a cláusula `INNER JOIN` ligando a tabela `pedidos p` com `users u` onde `p.user_id = u.id`.",
       language: "sql",
-      placeholder: "INNER JOIN users u ON p.user_id = u.id",
-      hint: "Use INNER JOIN users u ON p.user_id = u.id",
+      hint: "Escreva INNER JOIN, a tabela com apelido u, a palavra ON e a igualdade entre as chaves.",
       acceptedAnswers: [
         "INNER JOIN users u ON p.user_id = u.id",
         "INNER JOIN users u ON u.id = p.user_id",
@@ -944,8 +915,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a cláusula `LEFT JOIN` unindo `pedidos` à esquerda (`users`) por `pedidos.user_id = users.id`.",
       language: "sql",
-      placeholder: "LEFT JOIN pedidos ON pedidos.user_id = users.id",
-      hint: "Use LEFT JOIN pedidos ON pedidos.user_id = users.id",
+      hint: "Escreva LEFT JOIN, o nome da tabela pedidos, ON e a condição ligando user_id ao id de users.",
       acceptedAnswers: [
         "LEFT JOIN pedidos ON pedidos.user_id = users.id",
         "LEFT JOIN pedidos ON users.id = pedidos.user_id",
@@ -981,8 +951,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva o comando SQL para criar um índice chamado `idx_users_email` na coluna `email` da tabela `users`.",
       language: "sql",
-      placeholder: "CREATE INDEX idx_users_email ON users(email);",
-      hint: "Use CREATE INDEX idx_users_email ON users(email);",
+      hint: "Siga a estrutura: CREATE INDEX <nome_do_indice> ON <tabela>(<coluna>);",
       acceptedAnswers: [
         "CREATE INDEX idx_users_email ON users(email)",
         "CREATE INDEX idx_users_email ON users (email)",
@@ -1043,9 +1012,8 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       id: "sql-6-3",
       type: "code-input",
       prompt:
-        "Reescreva o filtro de email de forma segura usando placeholder parametrizado `$1` (PostgreSQL): `SELECT * FROM users WHERE email = $1`.",
+        "Escreva uma consulta `SELECT *` na tabela `users` filtrando a coluna `email` de forma segura com o placeholder parametrizado `$1` do PostgreSQL.",
       language: "sql",
-      placeholder: "SELECT * FROM users WHERE email = $1;",
       hint: "Use $1 no lugar do valor concatenado (sem aspas ao redor do $1!).",
       acceptedAnswers: [
         "SELECT * FROM users WHERE email = $1",
@@ -1079,8 +1047,7 @@ export const LESSON_ACTIVITIES_PART2: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma consulta segura com Prisma buscando um usuário único pelo `email` usando `prisma.user.findUnique`.",
       language: "javascript",
-      placeholder: "prisma.user.findUnique({ where: { email } })",
-      hint: "Use prisma.user.findUnique({ where: { email } })",
+      hint: "Use o método findUnique do modelo user passando um objeto com a cláusula where filtrando por email.",
       acceptedAnswers: [
         "prisma.user.findUnique({ where: { email } })",
         "prisma.user.findUnique({ where: { email: email } })",

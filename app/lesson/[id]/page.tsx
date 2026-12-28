@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -108,6 +109,7 @@ async function LessonLoader({
 
   const parsedContent = parseLessonContent(lesson.content);
   const publicContent = toPublicLessonContent(parsedContent);
+  const shuffleSeed = randomInt(1, 2_000_000_000);
 
   return (
     <LessonInteractive
@@ -121,6 +123,7 @@ async function LessonLoader({
         alreadyCompleted: Boolean(progress?.completed),
       }}
       content={publicContent}
+      initialShuffleSeed={shuffleSeed}
       initialUser={{
         xp: user?.xp ?? 0,
         streak: user?.streak ?? 0,

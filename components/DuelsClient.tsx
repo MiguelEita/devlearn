@@ -19,7 +19,10 @@ import {
 } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CodeBlock } from "@/components/CodeBlock";
-import type { PublicLessonChallenge } from "@/lib/lesson-content";
+import {
+  getShuffledOptionOrder,
+  type PublicLessonChallenge,
+} from "@/lib/lesson-content";
 
 export interface DuelPlayerSummary {
   id: string;
@@ -138,6 +141,7 @@ export function DuelsClient({
     xpStake: number;
   } | null>(null);
   const [questions, setQuestions] = useState<ActiveDuelQuestion[]>([]);
+  const [arenaShuffleSeed, setArenaShuffleSeed] = useState(1);
   const [stepIdx, setStepIdx] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -198,6 +202,7 @@ export function DuelsClient({
           xpStake: data.duel.xpStake,
         });
         setQuestions(data.questions);
+        setArenaShuffleSeed(Math.floor(Math.random() * 1_000_000) + 1);
         setAnswers(new Array(data.questions.length).fill(-1));
         startedAtRef.current = Date.now();
       } catch {
@@ -974,20 +979,26 @@ export function DuelsClient({
                 )}
 
                 <div className="space-y-2">
-                  {questions[stepIdx].challenge.options.map((opt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handleSelectOption(idx)}
-                      className="flex w-full items-start gap-3 rounded-lg border border-line bg-canvas p-3 text-left text-xs text-ink-muted transition hover:border-ember hover:bg-elevated hover:text-ink disabled:opacity-50"
-                    >
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-elevated font-mono text-[11px] font-bold text-ink">
-                        {OPTION_LETTERS[idx] ?? idx + 1}
-                      </span>
-                      <span className="pt-0.5 leading-relaxed">{opt}</span>
-                    </button>
-                  ))}
+                  {getShuffledOptionOrder(
+                    questions[stepIdx].challenge.options.length,
+                    arenaShuffleSeed + stepIdx * 7919
+                  ).map((originalIdx, displayIdx) => {
+                    const opt = questions[stepIdx].challenge.options[originalIdx];
+                    return (
+                      <button
+                        key={`${originalIdx}-${displayIdx}`}
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleSelectOption(originalIdx)}
+                        className="flex w-full items-start gap-3 rounded-lg border border-line bg-canvas p-3 text-left text-xs text-ink-muted transition hover:border-ember hover:bg-elevated hover:text-ink disabled:opacity-50"
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-elevated font-mono text-[11px] font-bold text-ink">
+                          {OPTION_LETTERS[displayIdx] ?? displayIdx + 1}
+                        </span>
+                        <span className="pt-0.5 leading-relaxed">{opt}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {submitting && (

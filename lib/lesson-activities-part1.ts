@@ -27,7 +27,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Escreva uma instrução simples em pseudocódigo ou JavaScript que exiba a mensagem \"Olá Mundo\" (use escreva(...) ou console.log(...)).",
       language: "javascript",
       placeholder: 'Ex.: console.log("Olá Mundo") ou escreva("Olá Mundo")',
-      hint: 'Use escreva("Olá Mundo") ou console.log("Olá Mundo").',
+      hint: "Use o comando de saída de dados (escreva, console.log ou print) com a mensagem entre aspas.",
       acceptedAnswers: [
         'console.log("Olá Mundo")',
         'console.log("Ola Mundo")',
@@ -65,7 +65,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma linha que guarde o resultado da soma de 10 + 5 em uma variável chamada `total` (em JS: `let total = ...` ou pseudocódigo `total = ...`).",
       language: "javascript",
-      placeholder: "let total = 10 + 5",
       hint: "Atribua 10 + 5 à variável total usando o operador =.",
       acceptedAnswers: [
         "let total = 10 + 5",
@@ -98,10 +97,9 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       id: "log-2-3",
       type: "code-input",
       prompt:
-        "Declare uma variável chamada `idade` recebendo o valor numérico `20` (ex.: `let idade = 20`).",
+        "Declare uma variável chamada `idade` recebendo o valor numérico `20`.",
       language: "javascript",
-      placeholder: "let idade = 20",
-      hint: "Use let idade = 20 (ou apenas idade = 20).",
+      hint: "Use a palavra-chave let (ou atribuição simples), o nome da variável, sinal de igual e o número sem aspas.",
       acceptedAnswers: ["let idade = 20", "const idade = 20", "idade = 20", "idade <- 20"],
       requiredPatterns: ["\\bidade\\b\\s*(?:=|<-)\\s*20\\b"],
       caseInsensitive: true,
@@ -131,8 +129,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a instrução que soma `1` ao valor atual da variável `vidas` e salva de volta em `vidas`.",
       language: "javascript",
-      placeholder: "vidas = vidas + 1",
-      hint: "Você pode escrever vidas = vidas + 1 ou vidas += 1 ou vidas++.",
+      hint: "Some 1 à variável usando atribuição composta (+=), incremento (++) ou reatribuição com + 1.",
       acceptedAnswers: [
         "vidas = vidas + 1",
         "vidas += 1",
@@ -166,7 +163,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a expressão que calcula o resto da divisão de `numero` por `2` usando o operador módulo (`%`).",
       language: "javascript",
-      placeholder: "numero % 2",
       hint: "Use o símbolo % entre numero e 2.",
       acceptedAnswers: [
         "numero % 2",
@@ -196,7 +192,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a fórmula para calcular a média entre `n1` e `n2` usando parênteses para garantir a precedência correta.",
       language: "javascript",
-      placeholder: "(n1 + n2) / 2",
       hint: "Coloque n1 + n2 entre parênteses antes de dividir por 2.",
       acceptedAnswers: [
         "(n1 + n2) / 2",
@@ -230,7 +225,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a condição que verifica se `nota` é maior ou igual a `7`.",
       language: "javascript",
-      placeholder: "nota >= 7",
       hint: "Use o operador relacional >=.",
       acceptedAnswers: ["nota >= 7", "if (nota >= 7)"],
       requiredPatterns: ["\\bnota\\b\\s*>=\\s*7\\b"],
@@ -255,7 +249,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma expressão lógica que seja verdadeira se `isAdmin` OU `isOwner` for verdadeiro (use `||` ou `or`).",
       language: "javascript",
-      placeholder: "isAdmin || isOwner",
       hint: "Combine isAdmin e isOwner com || (ou `or`).",
       acceptedAnswers: ["isAdmin || isOwner", "isAdmin or isOwner"],
       requiredPatterns: ["\\bisAdmin\\b\\s*(?:\\|\\||or)\\s*\\bisOwner\\b"],
@@ -287,10 +280,9 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       id: "log-5-3",
       type: "code-input",
       prompt:
-        "Escreva o cabeçalho de um `if` que verifica se `saldo` é maior que `0` (ex.: `if (saldo > 0)`).",
+        "Escreva o cabeçalho de um `if` que verifica se a variável `saldo` é maior que `0`.",
       language: "javascript",
-      placeholder: "if (saldo > 0)",
-      hint: "Use if (saldo > 0) ou if saldo > 0:",
+      hint: "Comece com a palavra-chave if seguida da condição comparando saldo e 0 com o operador >.",
       acceptedAnswers: ["if (saldo > 0)", "if (saldo > 0) {", "if saldo > 0:"],
       requiredPatterns: ["\\bif\\b\\s*\\(?\\s*saldo\\s*>\\s*0\\s*\\)?"],
       caseInsensitive: true,
@@ -356,7 +348,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva o cabeçalho de um laço `for` em JavaScript que vai de `let i = 0` enquanto `i < 5` somando `i++`.",
       language: "javascript",
-      placeholder: "for (let i = 0; i < 5; i++)",
       hint: "Use as 3 partes dentro do parêntese separadas por ponto e vírgula.",
       acceptedAnswers: [
         "for (let i = 0; i < 5; i++)",
@@ -389,8 +380,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva o cabeçalho de um laço `while` que continue executando enquanto `tentativas > 0`.",
       language: "javascript",
-      placeholder: "while (tentativas > 0)",
-      hint: "Use while (tentativas > 0) ou while tentativas > 0:",
+      hint: "Comece com while seguido da condição que testa se tentativas ainda é maior que zero.",
       acceptedAnswers: [
         "while (tentativas > 0)",
         "while (tentativas > 0) {",
@@ -426,8 +416,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a linha que acumula o valor de `preco` dentro da variável `soma`.",
       language: "javascript",
-      placeholder: "soma += preco",
-      hint: "Use soma = soma + preco ou soma += preco.",
+      hint: "Use o operador de soma acumulada (+=) ou reatribua a variável somando preco a ela mesma.",
       acceptedAnswers: ["soma += preco", "soma = soma + preco", "soma <- soma + preco"],
       requiredPatterns: ["(?:\\bsoma\\b\\s*\\+=\\s*\\bpreco\\b|\\bsoma\\b\\s*(?:=|<-)\\s*\\bsoma\\b\\s*\\+\\s*\\bpreco\\b)"],
       caseInsensitive: true,
@@ -456,8 +445,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Declare uma flag booleana chamada `encontrou` iniciando como falsa (`false`).",
       language: "javascript",
-      placeholder: "let encontrou = false",
-      hint: "Use let encontrou = false (ou encontrou = False em Python).",
+      hint: "Declare a variável booleana usando o valor lógico falso sem aspas.",
       acceptedAnswers: [
         "let encontrou = false",
         "encontrou = false",
@@ -488,8 +476,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Crie um array chamado `notas` contendo os números `8`, `9` e `10`.",
       language: "javascript",
-      placeholder: "const notas = [8, 9, 10]",
-      hint: "Use colchetes: const notas = [8, 9, 10]",
+      hint: "Declare com const/let e coloque os três números separados por vírgula dentro de colchetes.",
       acceptedAnswers: [
         "const notas = [8, 9, 10]",
         "let notas = [8, 9, 10]",
@@ -522,7 +509,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a expressão que acessa o PRIMEIRO elemento do vetor `notas`.",
       language: "javascript",
-      placeholder: "notas[0]",
       hint: "Use o nome do vetor seguido do índice 0 entre colchetes.",
       acceptedAnswers: ["notas[0]", "console.log(notas[0])"],
       requiredPatterns: ["\\bnotas\\s*\\[\\s*0\\s*\\]"],
@@ -554,7 +540,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Escreva um comando Python usando `print()` para exibir exatamente a frase `Olá Python`.",
       language: "python",
       placeholder: 'print("Olá Python")',
-      hint: 'Use print("Olá Python") com aspas simples ou duplas.',
+      hint: "Chame a função de impressão do Python passando o texto exatamente entre aspas simples ou duplas.",
       acceptedAnswers: ['print("Olá Python")', 'print("Ola Python")'],
       requiredPatterns: ["print\\s*\\(\\s*['\"]Ol[aá][,\\s!]*Python!?['\"]\\s*\\)"],
       caseInsensitive: true,
@@ -585,7 +571,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Escreva um `print` com **f-string** exibindo `Olá, {nome}!` (usando a variável `nome`).",
       language: "python",
       placeholder: 'print(f"Olá, {nome}!")',
-      hint: 'Coloque a letra f imediatamente antes das aspas: print(f"Olá, {nome}!")',
+      hint: "Adicione a letra f colada antes da primeira aspa e coloque a variável dentro de chaves {}.",
       acceptedAnswers: ['print(f"Olá, {nome}!")', 'print(f"Ola, {nome}!")', 'print(f"Olá {nome}!")'],
       requiredPatterns: ["print\\s*\\(\\s*f['\"]Ol[aá],?\\s*\\{\\s*nome\\s*\\}!?['\"]\\s*\\)"],
       caseInsensitive: true,
@@ -612,8 +598,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Converta a variável de texto `texto_idade` para número inteiro usando `int()` e guarde em `idade`.",
       language: "python",
-      placeholder: "idade = int(texto_idade)",
-      hint: "Use idade = int(texto_idade)",
+      hint: "Atribua à variável idade o resultado de chamar a função de conversão para inteiro passando texto_idade.",
       acceptedAnswers: ["idade = int(texto_idade)"],
       requiredPatterns: ["\\bidade\\b\\s*=\\s*int\\s*\\(\\s*texto_idade\\s*\\)"],
       sampleSolution: "idade = int(texto_idade)",
@@ -636,8 +621,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a chamada Python que descobre o tipo da variável `preco` (usando a função embutida `type`).",
       language: "python",
-      placeholder: "type(preco)",
-      hint: "Use type(preco) ou print(type(preco)).",
+      hint: "Passe a variável preco como argumento da função embutida que inspeciona tipos em Python.",
       acceptedAnswers: ["type(preco)", "print(type(preco))"],
       requiredPatterns: ["type\\s*\\(\\s*preco\\s*\\)"],
       sampleSolution: "type(preco)",
@@ -668,8 +652,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a expressão Python que retorna o número de caracteres da variável `frase` usando `len()`.",
       language: "python",
-      placeholder: "len(frase)",
-      hint: "Use len(frase).",
+      hint: "Passe a variável frase dentro dos parênteses da função embutida que mede comprimento.",
       acceptedAnswers: ["len(frase)", "print(len(frase))"],
       requiredPatterns: ["\\blen\\s*\\(\\s*frase\\s*\\)"],
       sampleSolution: "len(frase)",
@@ -693,7 +676,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Transforme o texto da variável `nome` para todas as letras MAIÚSCULAS usando o método `.upper()`.",
       language: "python",
-      placeholder: "nome.upper()",
       hint: "Chame .upper() na variável nome.",
       acceptedAnswers: ["nome.upper()", "print(nome.upper())", "nome = nome.upper()"],
       requiredPatterns: ["\\bnome\\.upper\\s*\\(\\s*\\)"],
@@ -720,7 +702,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a linha do `elif` em Python que verifica se `nota >= 5` (não esqueça dos dois-pontos `:`).",
       language: "python",
-      placeholder: "elif nota >= 5:",
       hint: "Em Python não precisa de parênteses, mas o `:` no final é obrigatório!",
       acceptedAnswers: ["elif nota >= 5:", "elif (nota >= 5):"],
       requiredPatterns: ["\\belif\\b\\s*\\(?\\s*nota\\s*>=\\s*5\\s*\\)?\\s*:"],
@@ -749,7 +730,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma condição `if` em Python verificando se `idade >= 18` E `tem_cnh` são verdadeiros (use `and` e `:`).",
       language: "python",
-      placeholder: "if idade >= 18 and tem_cnh:",
       hint: "Em Python o operador E é a palavra `and`.",
       acceptedAnswers: [
         "if idade >= 18 and tem_cnh:",
@@ -779,8 +759,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a linha de um laço `for` em Python que percorre `i` de `0` até `4` usando `range(5)`.",
       language: "python",
-      placeholder: "for i in range(5):",
-      hint: "Use for i in range(5): (lembre do `:` no final).",
+      hint: "Combine a estrutura for ... in com range(5) e lembre dos dois-pontos no final da linha.",
       acceptedAnswers: ["for i in range(5):", "for i in range(0, 5):"],
       requiredPatterns: ["\\bfor\\s+i\\s+in\\s+range\\s*\\(\\s*(?:0\\s*,\\s*)?5\\s*\\)\\s*:"],
       sampleSolution: "for i in range(5):",
@@ -809,8 +788,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva o cabeçalho de um `for` em Python para percorrer cada item `fruta` dentro da lista `frutas`.",
       language: "python",
-      placeholder: "for fruta in frutas:",
-      hint: "Use for fruta in frutas:",
+      hint: "Use a sintaxe for <item> in <lista>: iterando diretamente sobre a lista.",
       acceptedAnswers: ["for fruta in frutas:"],
       requiredPatterns: ["\\bfor\\s+fruta\\s+in\\s+frutas\\s*:"],
       sampleSolution: "for fruta in frutas:",
@@ -839,9 +817,8 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       id: "py-6-3",
       type: "code-input",
       prompt:
-        "Escreva o cabeçalho de um laço infinito controlado (muito usado com `break`) em Python: `while True:`.",
+        "Escreva o cabeçalho de um laço infinito controlado (muito usado com `break`) em Python usando a condição sempre verdadeira.",
       language: "python",
-      placeholder: "while True:",
       hint: "Lembre do T maiúsculo em True e dos dois-pontos no final.",
       acceptedAnswers: ["while True:"],
       requiredPatterns: ["\\bwhile\\s+True\\s*:"],
@@ -903,7 +880,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Adicione o texto `\"Python\"` ao final da lista `skills` usando o método `.append()`.",
       language: "python",
       placeholder: 'skills.append("Python")',
-      hint: 'Chame skills.append("Python").',
+      hint: "Use a notação de ponto na lista skills chamando o método que adiciona itens ao final com o texto entre aspas.",
       acceptedAnswers: ['skills.append("Python")', "skills.append('Python')"],
       requiredPatterns: ["\\bskills\\.append\\s*\\(\\s*['\"]Python['\"]\\s*\\)"],
       sampleSolution: 'skills.append("Python")',
@@ -928,7 +905,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Crie uma **tupla** chamada `cores` contendo `\"vermelho\"` e `\"azul\"` (use parênteses `()`).",
       language: "python",
       placeholder: 'cores = ("vermelho", "azul")',
-      hint: 'Use parênteses: cores = ("vermelho", "azul")',
+      hint: "Em Python, tuplas são criadas colocando os elementos separados por vírgula dentro de parênteses.",
       acceptedAnswers: ['cores = ("vermelho", "azul")', "cores = ('vermelho', 'azul')"],
       requiredPatterns: ["\\bcores\\b\\s*=\\s*\\(\\s*['\"]vermelho['\"]\\s*,\\s*['\"]azul['\"]\\s*\\)"],
       caseInsensitive: true,
@@ -961,7 +938,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Acesse a chave `\"xp\"` do dicionário `dev` com segurança usando `.get()`, retornando `0` caso não exista.",
       language: "python",
       placeholder: 'dev.get("xp", 0)',
-      hint: 'Use dev.get("xp", 0)',
+      hint: "Chame o método seguro de leitura no dicionário dev passando dois argumentos: a chave e o valor padrão.",
       acceptedAnswers: ['dev.get("xp", 0)', "dev.get('xp', 0)"],
       requiredPatterns: ["\\bdev\\.get\\s*\\(\\s*['\"]xp['\"]\\s*,\\s*0\\s*\\)"],
       sampleSolution: 'dev.get("xp", 0)',
@@ -985,8 +962,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma **list comprehension** que gere os quadrados (`x * x` ou `x ** 2`) para cada `x` em `nums`.",
       language: "python",
-      placeholder: "[x * x for x in nums]",
-      hint: "Use colchetes: [x ** 2 for x in nums] ou [x * x for x in nums].",
+      hint: "Abra colchetes, escreva a expressão do quadrado de x seguida de for x in nums.",
       acceptedAnswers: [
         "[x ** 2 for x in nums]",
         "[x * x for x in nums]",
@@ -1017,7 +993,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a linha de definição de uma função Python chamada `dobro` que recebe o parâmetro `n`.",
       language: "python",
-      placeholder: "def dobro(n):",
       hint: "Use a palavra-chave def seguida do nome, parâmetros e dois-pontos.",
       acceptedAnswers: ["def dobro(n):", "def dobro(n): return n * 2"],
       requiredPatterns: ["\\bdef\\s+dobro\\s*\\(\\s*n\\s*\\)\\s*:"],
@@ -1046,8 +1021,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a cláusula `except` em Python para capturar especificamente o erro `ValueError`.",
       language: "python",
-      placeholder: "except ValueError:",
-      hint: "Use except ValueError: (com V e E maiúsculos).",
+      hint: "Comece com except seguido do nome exato da exceção de valor inválido e termine com dois-pontos.",
       acceptedAnswers: ["except ValueError:", "except ValueError as e:"],
       requiredPatterns: ["\\bexcept\\s+ValueError(?:\\s+as\\s+\\w+)?\\s*:"],
       sampleSolution: "except ValueError:",
@@ -1077,7 +1051,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Declare uma constante chamada `plataforma` com o valor `\"DevLearn\"`.",
       language: "javascript",
       placeholder: 'const plataforma = "DevLearn";',
-      hint: 'Use const plataforma = "DevLearn"',
+      hint: "Use a palavra-chave para constantes em JS, o nome da variável, = e o texto entre aspas.",
       acceptedAnswers: ['const plataforma = "DevLearn"', "const plataforma = 'DevLearn'"],
       requiredPatterns: ["\\bconst\\s+plataforma\\s*=\\s*['\"]DevLearn['\"]"],
       sampleSolution: 'const plataforma = "DevLearn";',
@@ -1106,8 +1080,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Declare uma variável mutável `pontos` com valor inicial `0` usando `let`.",
       language: "javascript",
-      placeholder: "let pontos = 0;",
-      hint: "Use let pontos = 0",
+      hint: "Use a palavra-chave para variáveis mutáveis em JS atribuindo o número zero sem aspas.",
       acceptedAnswers: ["let pontos = 0"],
       requiredPatterns: ["\\blet\\s+pontos\\s*=\\s*0\\b"],
       sampleSolution: "let pontos = 0;",
@@ -1133,8 +1106,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva a expressão JavaScript que retorna o tipo da variável `valor` usando `typeof`.",
       language: "javascript",
-      placeholder: "typeof valor",
-      hint: "Use typeof valor (ou typeof(valor)).",
+      hint: "Escreva o operador unário de inspeção de tipo antes do nome da variável.",
       acceptedAnswers: ["typeof valor", "typeof(valor)", "console.log(typeof valor)"],
       requiredPatterns: ["\\btypeof\\s*\\(?\\s*valor\\s*\\)?"],
       sampleSolution: "typeof valor",
@@ -1162,7 +1134,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Declare uma constante `ativo` recebendo o booleano `true`.",
       language: "javascript",
-      placeholder: "const ativo = true;",
       hint: "Em JavaScript, booleanos são minúsculos: true e false.",
       acceptedAnswers: ["const ativo = true", "let ativo = true"],
       requiredPatterns: ["\\b(?:const|let)\\s+ativo\\s*=\\s*true\\b"],
@@ -1194,7 +1165,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma comparação estrita verificando se `codigo` é exatamente igual a `200`.",
       language: "javascript",
-      placeholder: "codigo === 200",
       hint: "Use três sinais de igual: ===",
       acceptedAnswers: ["codigo === 200", "if (codigo === 200)"],
       requiredPatterns: ["\\bcodigo\\s*===\\s*200\\b"],
@@ -1252,7 +1222,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Use o operador ternário para atribuir a `status` o texto `\"Aprovado\"` se `nota >= 7`, senão `\"Reprovado\"`.",
       language: "javascript",
       placeholder: 'const status = nota >= 7 ? "Aprovado" : "Reprovado";',
-      hint: 'const status = nota >= 7 ? "Aprovado" : "Reprovado"',
+      hint: "Siga o formato: condicao ? valorSeVerdadeiro : valorSeFalso com os textos entre aspas.",
       acceptedAnswers: [
         'const status = nota >= 7 ? "Aprovado" : "Reprovado"',
         'let status = nota >= 7 ? "Aprovado" : "Reprovado"',
@@ -1281,7 +1251,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Use o operador de coalescência nula (`??`) para usar `apelido` ou, se for `null`/`undefined`, o fallback `\"Visitante\"`.",
       language: "javascript",
       placeholder: 'const nome = apelido ?? "Visitante";',
-      hint: 'Use apelido ?? "Visitante"',
+      hint: "Coloque o operador de coalescência nula (dois pontos de interrogação) entre apelido e o texto padrão.",
       acceptedAnswers: [
         'apelido ?? "Visitante"',
         'const nome = apelido ?? "Visitante"',
@@ -1316,8 +1286,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Crie uma arrow function chamada `somar` que recebe `(a, b)` e retorna `a + b`.",
       language: "javascript",
-      placeholder: "const somar = (a, b) => a + b;",
-      hint: "Use const somar = (a, b) => a + b",
+      hint: "Declare com const, liste os dois parâmetros entre parênteses, use a seta => e retorne a soma.",
       acceptedAnswers: [
         "const somar = (a, b) => a + b",
         "const somar = (a, b) => { return a + b }",
@@ -1344,8 +1313,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Escreva uma arrow function `dobrar` que recebe `n` e retorna `n * 2`.",
       language: "javascript",
-      placeholder: "const dobrar = (n) => n * 2;",
-      hint: "const dobrar = (n) => n * 2 (parênteses ao redor de n são opcionais).",
+      hint: "Declare com const, receba o parâmetro n, use a seta => e multiplique por 2.",
       acceptedAnswers: [
         "const dobrar = (n) => n * 2",
         "const dobrar = n => n * 2",
@@ -1378,10 +1346,9 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       id: "js-6-3",
       type: "code-input",
       prompt:
-        "Complete a expressão que cria uma função anônima retornando `++contador` (use arrow function `() => ++contador`).",
+        "Escreva uma arrow function sem parâmetros que incrementa e retorna `contador` usando pré-incremento (`++`).",
       language: "javascript",
-      placeholder: "() => ++contador",
-      hint: "Use () => ++contador ou () => { contador++; return contador; }",
+      hint: "Comece com () => seguido do operador de pré-incremento aplicado à variável contador.",
       acceptedAnswers: [
         "() => ++contador",
         "return () => ++contador",
@@ -1440,8 +1407,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Use `.map()` no array `nums` para criar um novo array onde cada número `n` é multiplicado por `2`.",
       language: "javascript",
-      placeholder: "nums.map((n) => n * 2)",
-      hint: "Use nums.map((n) => n * 2)",
+      hint: "Chame .map() no array passando uma arrow function que multiplica cada elemento n por 2.",
       acceptedAnswers: [
         "nums.map((n) => n * 2)",
         "nums.map(n => n * 2)",
@@ -1474,8 +1440,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Use `.filter()` no array `idades` para manter apenas valores `i >= 18`.",
       language: "javascript",
-      placeholder: "idades.filter((i) => i >= 18)",
-      hint: "Use idades.filter((i) => i >= 18)",
+      hint: "Chame .filter() no array passando uma arrow function que retorna verdadeiro para valores >= 18.",
       acceptedAnswers: [
         "idades.filter((i) => i >= 18)",
         "idades.filter(i => i >= 18)",
@@ -1510,8 +1475,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Use desestruturação de objeto para extrair as propriedades `nome` e `xp` do objeto `user`.",
       language: "javascript",
-      placeholder: "const { nome, xp } = user;",
-      hint: "Use chaves do lado esquerdo: const { nome, xp } = user",
+      hint: "Coloque os nomes das propriedades entre chaves à esquerda do sinal de igual e o objeto à direita.",
       acceptedAnswers: [
         "const { nome, xp } = user",
         "const { xp, nome } = user",
@@ -1539,8 +1503,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Crie um novo array `todos` juntando os arrays `a` e `b` com spread operator (`...`).",
       language: "javascript",
-      placeholder: "const todos = [...a, ...b];",
-      hint: "Use [...a, ...b]",
+      hint: "Abra um novo array com colchetes e espalhe os dois arrays usando três pontos (...) antes de cada um.",
       acceptedAnswers: [
         "const todos = [...a, ...b]",
         "let todos = [...a, ...b]",
@@ -1575,7 +1538,6 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
       prompt:
         "Declare o cabeçalho de uma função assíncrona chamada `carregarDados` usando `async function`.",
       language: "javascript",
-      placeholder: "async function carregarDados()",
       hint: "Coloque async antes de function carregarDados()",
       acceptedAnswers: [
         "async function carregarDados()",
@@ -1609,7 +1571,7 @@ export const LESSON_ACTIVITIES_PART1: Record<string, LessonActivity[]> = {
         "Escreva a linha que aguarda `fetch(\"/api/users\")` usando `await` e salva na constante `res`.",
       language: "javascript",
       placeholder: 'const res = await fetch("/api/users");',
-      hint: 'Use const res = await fetch("/api/users")',
+      hint: "Declare const res recebendo a palavra-chave de espera assíncrona antes da chamada fetch com a rota.",
       acceptedAnswers: [
         'const res = await fetch("/api/users")',
         "const res = await fetch('/api/users')",

@@ -342,6 +342,45 @@ export function parseLessonContent(rawContent: string): LessonContentPayload {
   };
 }
 
+export function getNeutralCodePlaceholder(language?: string): string {
+  switch ((language ?? "").toLowerCase()) {
+    case "python":
+      return "Digite seu código Python aqui...";
+    case "javascript":
+    case "js":
+      return "Digite seu código JavaScript aqui...";
+    case "html":
+      return "Digite o código HTML aqui...";
+    case "css":
+      return "Digite a declaração ou regra CSS aqui...";
+    case "sql":
+      return "Digite sua consulta SQL aqui...";
+    case "bash":
+    case "git":
+      return "Digite o comando Git aqui...";
+    default:
+      return "Digite sua resposta em código aqui...";
+  }
+}
+
+/**
+ * Embaralha os índices [0..count-1] de forma determinística a partir de uma seed.
+ * Usado com seed aleatória por carregamento e por tentativa para evitar letras fixas (ex.: sempre B)
+ * sem causar erro de hidratação entre servidor e cliente.
+ */
+export function getShuffledOptionOrder(count: number, seed: number): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  if (count <= 1) return order;
+  let state = (Math.abs(Math.trunc(seed)) + 1) >>> 0;
+  for (let i = order.length - 1; i > 0; i--) {
+    // LCG rápido e determinístico
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 export function toPublicLessonContent(payload: LessonContentPayload): PublicLessonContent {
   const fullActivities = getLessonActivities(payload);
   const publicActivities: PublicLessonActivity[] = fullActivities.map((act, idx) => {
@@ -353,7 +392,8 @@ export function toPublicLessonContent(payload: LessonContentPayload): PublicLess
         prompt: act.prompt,
         language: act.language,
         starterCode: act.starterCode,
-        placeholder: act.placeholder,
+        // Nunca envia resposta literal no placeholder do textarea!
+        placeholder: getNeutralCodePlaceholder(act.language),
         hint: act.hint,
       };
     }

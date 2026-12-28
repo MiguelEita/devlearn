@@ -7,9 +7,11 @@ import {
   Award,
   Check,
   Coins,
+  Eye,
   Gamepad2,
   Heart,
   Loader2,
+  RotateCcw,
   Shield,
   ShoppingBag,
   Sparkles,
@@ -50,6 +52,7 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
     user.equippedDeskItems
   );
   const [ownedIds, setOwnedIds] = useState<Set<string>>(() => new Set(initialOwned));
+  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -57,6 +60,22 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
   } | null>(null);
 
   const visibleItems = SHOP_ITEMS.filter((i) => i.category === tab);
+
+  // Calcula o estado exibido na prévia ao vivo (mesclando o item clicado na vitrine!)
+  const previewDeskItems =
+    previewItem?.category === "desk" && previewItem.visualKey
+      ? Array.from(new Set([...equippedDeskItems, previewItem.visualKey]))
+      : equippedDeskItems;
+
+  const previewFrame =
+    previewItem?.category === "frame" && previewItem.visualKey
+      ? previewItem.visualKey
+      : equippedFrame;
+
+  const previewTitle =
+    previewItem?.category === "title" && previewItem.titleLabel
+      ? previewItem.titleLabel
+      : equippedTitle;
 
   async function handleBuy(item: ShopItem) {
     if (busyId) return;
@@ -225,39 +244,62 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
             </p>
           </div>
 
-          {/* Preview ao Vivo */}
-          <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-line bg-[#100F0E] p-5 sm:flex-row lg:col-span-5">
-            <div className="flex flex-col items-center gap-2">
-              <PixelPlayerDesk
-                shirtColor={user.shirtColorHex}
-                size={116}
-                deskItems={equippedDeskItems}
-              />
-              <Link
-                href="/office"
-                className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-ember hover:underline"
-              >
-                <Gamepad2 className="h-3 w-3" />
-                Ver no Escritório 2D →
-              </Link>
+          {/* Preview ao Vivo (interativa — clique em qualquer item abaixo para testar!) */}
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-[#100F0E] p-5 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ochre">
+                <Eye className="h-3 w-3" />
+                {previewItem ? `Testando: ${previewItem.name}` : "Prévia do seu Setup"}
+              </span>
+              {previewItem ? (
+                <button
+                  type="button"
+                  onClick={() => setPreviewItem(null)}
+                  className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-ember hover:text-ink"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" />
+                  <span>Meu setup</span>
+                </button>
+              ) : (
+                <span className="font-mono text-[10px] text-ink-subtle">
+                  Clique num item para testar
+                </span>
+              )}
             </div>
-            <div className="h-px w-full bg-line sm:h-24 sm:w-px" />
-            <div className="flex flex-col items-center gap-2">
-              <UserAvatar
-                name={user.name}
-                username={user.username}
-                avatarUrl={user.avatarUrl}
-                avatarColor={user.avatarColor}
-                avatarIcon={user.avatarIcon}
-                avatarFrame={equippedFrame}
-                size="xl"
-              />
-              <span className="font-mono text-[10px] text-ink-subtle">
-                {equippedFrame ? `Moldura: ${equippedFrame}` : "Sem moldura"}
-              </span>
-              <span className="rounded-md border border-ochre/40 bg-ochre/10 px-2 py-0.5 font-mono text-[10px] font-bold text-ochre">
-                {equippedTitle}
-              </span>
+
+            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
+              <div className="flex flex-col items-center gap-2">
+                <PixelPlayerDesk
+                  shirtColor={user.shirtColorHex}
+                  size={120}
+                  deskItems={previewDeskItems}
+                />
+                <Link
+                  href="/office"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-ember hover:underline"
+                >
+                  <Gamepad2 className="h-3 w-3" />
+                  Ver no Escritório 2D →
+                </Link>
+              </div>
+              <div className="h-px w-full bg-line sm:h-24 sm:w-px" />
+              <div className="flex flex-col items-center gap-2">
+                <UserAvatar
+                  name={user.name}
+                  username={user.username}
+                  avatarUrl={user.avatarUrl}
+                  avatarColor={user.avatarColor}
+                  avatarIcon={user.avatarIcon}
+                  avatarFrame={previewFrame}
+                  size="xl"
+                />
+                <span className="font-mono text-[10px] text-ink-subtle">
+                  {previewFrame ? `Moldura: ${previewFrame}` : "Sem moldura"}
+                </span>
+                <span className="rounded-md border border-ochre/40 bg-ochre/10 px-2 py-0.5 font-mono text-[10px] font-bold text-ochre">
+                  {previewTitle}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -315,16 +357,26 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
           const isEquippedTitle =
             item.category === "title" &&
             Boolean(item.titleLabel && equippedTitle === item.titleLabel);
+          const isPreviewable = item.category !== "consumable";
+          const isPreviewing = previewItem?.id === item.id;
           const canAfford = coins >= item.price;
           const isBusy = busyId === item.id;
 
           return (
             <div
               key={item.id}
+              onClick={() => {
+                if (!isPreviewable) return;
+                setPreviewItem((prev) => (prev?.id === item.id ? null : item));
+              }}
               className={`flex flex-col justify-between gap-4 rounded-xl border p-5 transition ${
-                isEquippedDesk || isEquippedFrame || isEquippedTitle
-                  ? "border-sage/45 bg-[#131915]"
-                  : "border-line bg-surface"
+                isPreviewable ? "cursor-pointer" : ""
+              } ${
+                isPreviewing
+                  ? "border-ochre bg-[#1B1711] ring-1 ring-ochre/50"
+                  : isEquippedDesk || isEquippedFrame || isEquippedTitle
+                    ? "border-sage/45 bg-[#131915]"
+                    : "border-line bg-surface hover:border-line-active"
               }`}
             >
               <div className="space-y-2">
@@ -333,18 +385,32 @@ export function ShopClient({ user, ownedItemIds: initialOwned }: ShopClientProps
                     <Coins className="h-3 w-3" />
                     {item.price}
                   </span>
-                  {item.badge && (
-                    <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ink-muted">
-                      {item.badge}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {isPreviewable && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          isPreviewing
+                            ? "bg-ochre text-[#100F0E]"
+                            : "bg-canvas text-ink-subtle"
+                        }`}
+                      >
+                        <Eye className="h-2.5 w-2.5" />
+                        {isPreviewing ? "Em prévia" : "Testar"}
+                      </span>
+                    )}
+                    {item.badge && (
+                      <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ink-muted">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h2 className="text-sm font-bold text-ink">{item.name}</h2>
                 <p className="text-xs leading-relaxed text-ink-muted">{item.description}</p>
               </div>
 
-              <div>
+              <div onClick={(e) => e.stopPropagation()}>
                 {item.category === "consumable" ? (
                   <button
                     type="button"
